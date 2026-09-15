@@ -1,50 +1,62 @@
-# Padrão CRUD — Views e Serializers
+# Padrão CRUD — código por arquivo
 
-Este documento define o padrão **obrigatório** para novos endpoints REST neste repositório.
-Código legado pode ainda usar `APIView`, `@action` para `cadastrar`/`listar`/`editar` e `fields = '__all__'`; **código novo não deve copiar isso**.
+Este documento define o padrão **obrigatório** para código novo neste repositório.
+Código legado pode ainda usar `APIView`, `fields = '__all__'` ou vários models no mesmo arquivo; **código novo não deve copiar isso**.
 
-Invariantes do Apprumo continuam valendo: `usuario=request.user`, sem `usuario_id` no body, exclusão lógica, `Decimal` em dinheiro (`AGENTS.md`, `docs/permissoes.md`).
+Invariantes: `usuario=request.user`, sem `usuario_id` no body, exclusão lógica, `Decimal` em dinheiro (`AGENTS.md`, `docs/permissoes.md`).
 
 ---
 
 ## 1. Estrutura de arquivos
 
-Tudo é **por arquivo**, não por módulo único. Dentro da app existem pastas por tipo (`views/`, `serializers/`, `helpers/`, …) e **dentro de cada pasta, um arquivo por recurso**.
+Tudo é **por arquivo**, não por módulo único. Pastas por tipo e, dentro de cada pasta, **um arquivo por recurso**.
 
-Não criar `views.py`, `serializers.py` ou `helpers.py` na raiz da app para código novo. Não juntar vários recursos no mesmo arquivo.
+Não criar `views.py`, `serializers.py`, `models.py`, `helpers.py`, `tests.py` nem `enums.py` na raiz da app para código novo. Não juntar vários recursos no mesmo arquivo.
 
 ```text
 apps/financeiro/
     views/
         __init__.py
-        despesas.py            # somente DespesaViewSet
+        despesas.py
         rendas.py
     serializers/
         __init__.py
-        despesas.py            # somente o serializer desse recurso
+        despesas.py
         rendas.py
+    models/
+        __init__.py
+        despesas.py          # somente class Despesa
+        rendas.py
+    enums/
+        __init__.py
+        tipo_renda.py        # somente o TextChoices desse conceito
     helpers/
         __init__.py
         despesas.py
-        rendas.py
-    services/                  # regra de negócio / saldo (não misturar com helper HTTP)
+    services/
+    tests/
+        __init__.py
+        test_despesas.py
+        test_rendas.py
     urls.py
-    models.py
 ```
 
-Pastas padrão:
+| Pasta           | Conteúdo                         | Arquivo                         |
+| --------------- | -------------------------------- | ------------------------------- |
+| `views/`        | um `ViewSet`                     | `views/despesas.py`             |
+| `serializers/`  | um serializer                    | `serializers/despesas.py`       |
+| `models/`       | um model concreto                | `models/despesas.py`            |
+| `enums/`        | um `TextChoices`                 | `enums/tipo_renda.py`           |
+| `helpers/`      | helpers daquele recurso          | `helpers/despesas.py`           |
+| `tests/`        | testes daquele recurso           | `tests/test_despesas.py`        |
 
-| Pasta           | Conteúdo                                      | Arquivo                    |
-| --------------- | --------------------------------------------- | -------------------------- |
-| `views/`        | um `ViewSet`                                  | `views/despesas.py`        |
-| `serializers/`  | um serializer (ou o contrato daquele recurso) | `serializers/despesas.py`  |
-| `helpers/`      | funções auxiliares daquele recurso            | `helpers/despesas.py`      |
+Se listagem e detalhe tiverem serializers diferentes: `despesas.py` e `despesas_list.py`. A mesma regra vale para helpers, filters e testes.
 
-Se listagem e detalhe tiverem serializers diferentes, **arquivos separados**: `despesas.py` e `despesas_list.py`. A mesma regra vale para helpers, filters, etc.: um arquivo por responsabilidade.
+Cada pasta é um pacote (`__init__.py`). `models/__init__.py` reexporta as classes (`from apps.financeiro.models.despesas import Despesa`).
 
-Cada pasta é um pacote Python (`__init__.py`). O nome do arquivo é o do recurso em `snake_case`, igual ao da classe.
+Entidades de domínio herdam `ModeloPadrao` (`apps/comum/models/padrao.py`).
 
-Registro no router (import pelo arquivo da pasta `views/`):
+Registro no router:
 
 ```python
 from rest_framework import routers
@@ -59,8 +71,6 @@ router_financeiro.register(
 )
 ```
 
-URLs geradas pelo CRUD padrão (`basename` + métodos do `ViewSet`):
-
 | Método HTTP | Método da view   | URL                 |
 | ----------- | ---------------- | ------------------- |
 | `GET`       | `list`           | `/despesas/`        |
@@ -70,19 +80,17 @@ URLs geradas pelo CRUD padrão (`basename` + métodos do `ViewSet`):
 | `PATCH`     | `partial_update` | `/despesas/{pk}/`   |
 | `DELETE`    | `destroy`        | `/despesas/{pk}/`   |
 
-`DELETE` é exclusão lógica (`excluido_em`). Proibido `QuerySet.delete()` em entidade de domínio (`docs/auditoria.md`).
+`DELETE` é exclusão lógica (`excluido=True`). Proibido `QuerySet.delete()`.
 
-Auth e outros verbos que **não** são recurso CRUD (`/auth/login/`, `/auth/recuperacao/confirmar/`) usam `path(...)` + `ViewSet.as_view({"post": "create"})` (ou `@action`) para não inventar `GET`/`{pk}/` no contrato (`docs/api_rest.md`).
+Auth e verbos que não são CRUD usam `path(...)` + `ViewSet.as_view(...)` ou `@action` (`docs/api_rest.md`).
 
 ---
 
 ## 2. View
 
-A view fica em `views/<recurso>.py`. Helpers desse recurso, se existirem, ficam em `helpers/<recurso>.py`. Não colocar função auxiliar no arquivo da view.
+A view fica em `views/<recurso>.py`. Helpers em `helpers/<recurso>.py`. Sem função auxiliar no arquivo da view.
 
-### 2.1 Assinatura e atributos de classe
-
-Toda view **tem** que seguir este formato:
+### 2.1 Assinatura
 
 ```python
 class NomeViewSet(viewsets.ViewSet, generics.GenericAPIView):
@@ -91,239 +99,110 @@ class NomeViewSet(viewsets.ViewSet, generics.GenericAPIView):
     authentication_classes = (JWTAuthentication, SessionAuthentication)
 ```
 
-Regras:
-
 - Nome: `{Recurso}ViewSet`.
 - Herança **exata**: `viewsets.ViewSet, generics.GenericAPIView`.
-- Declarar `serializer_class` e `permission_classes` no início da classe.
-- **Não declarar `queryset`.** Filtrar/obter objetos dentro do método, sempre com `usuario=request.user` (e `excluido_em` nulo, via manager).
-- Auth padrão: `JWTAuthentication` (Simple JWT) + `SessionAuthentication`.
-- Permissão padrão: `IsAuthenticated`. Endpoints públicos (cadastro, login) usam `AllowAny` e **mesmo assim** declaram as classes de autenticação.
-- Proibido `ModelViewSet` / `ReadOnlyModelViewSet` (eles exigem `queryset`).
+- **Não declarar `queryset`.** Filtrar no método com `usuario=request.user` e `excluido=False` (via manager `objects`).
+- Auth: Simple JWT + `SessionAuthentication`.
+- Permissão padrão: `IsAuthenticated`. Públicos (cadastro, login): `AllowAny`.
+- Proibido `ModelViewSet`.
 
-### 2.2 Métodos CRUD — sem `@action`
+### 2.2 CRUD sem `@action`
 
-Implementar os métodos nativos do `ViewSet`. **Não** usar `@action` para create, list, retrieve, update, partial_update ou destroy.
+| Operação       | Método           | HTTP    |
+| -------------- | ---------------- | ------- |
+| Listar         | `list`           | `GET`   |
+| Criar          | `create`         | `POST`  |
+| Detalhe        | `retrieve`       | `GET`   |
+| Substituir     | `update`         | `PUT`   |
+| Editar parcial | `partial_update` | `PATCH` |
+| Remover        | `destroy`        | `DELETE` (lógico) |
 
-| Operação       | Método            | HTTP    |
-| -------------- | ----------------- | ------- |
-| Listar         | `list`            | `GET`   |
-| Criar          | `create`          | `POST`  |
-| Detalhe        | `retrieve`        | `GET`   |
-| Substituir     | `update`          | `PUT`   |
-| Editar parcial | `partial_update`  | `PATCH` |
-| Remover        | `destroy`         | `DELETE` (lógico) |
+### 2.3 `@action`
 
-Só implementar os métodos que o contrato pede.
-
-### 2.3 Quando usar `@action`
-
-**Somente** se a URL sair do CRUD acima, por exemplo verbos de negócio (`verificar`, `relatorio`, `exportar`) ou rotas aninhadas.
-
-Nesse caso, documentar a URL com `url_path` e manter `@extend_schema`.
-
-```python
-@extend_schema(
-    parameters=[
-        OpenApiParameter(
-            name="id_objetivo",
-            description="ID do objetivo.",
-            required=True,
-            type=str,
-            location=OpenApiParameter.PATH,
-        ),
-    ],
-    responses={200: AporteSerializer(many=True), 404: None},
-)
-@action(
-    detail=False,
-    methods=["get"],
-    url_path="objetivos/(?P<id_objetivo>[^/.]+)/aportes",
-)
-def listar_por_objetivo(self, request, id_objetivo=None):
-    ...
-```
+Só se a URL sair do CRUD (verbo de negócio, rota aninhada). Sempre com `url_path` e `@extend_schema`.
 
 ### 2.4 Log
 
-Toda view declara o logger no módulo e registra operação, falha de validação e exceção.
-
 ```python
 import logging
 
 logger = logging.getLogger(__name__)
 ```
 
-- `logger.info` — operação concluída (cadastro, edição, listagem).
-- `logger.warning` — recurso não encontrado, validação de negócio recusada.
-- `logger.exception` — erro inesperado (já inclui traceback). **Não** usar `except:` vazio.
+- `logger.info` — operação concluída.
+- `logger.warning` — não encontrado, validação recusada.
+- `logger.exception` — erro inesperado. Sem `except:` vazio.
+- Sem senha, token ou payload financeiro completo no log.
 
-### 2.5 Swagger (`drf-spectacular`)
+Não há tabela de auditoria. O log da aplicação é a trilha operacional.
 
-**Todo** método exposto precisa de `@extend_schema` descrevendo o que entra e o que sai:
+### 2.5 Swagger
 
-- query/path: `OpenApiParameter`
-- body: `request=Serializer`
-- respostas: `responses={status: Serializer ou None}`
+Todo método exposto com `@extend_schema` (`request`, `responses`, `OpenApiParameter`).
 
-Não deixar o schema “adivinhar”. Se o endpoint filtra por query string, listar cada parâmetro.
+### 2.6 Persistência
 
-### 2.6 Respostas e persistência
-
-- Sucesso: corpo definido em `docs/api_rest.md` (serializer; `{'message': ...}` só se o contrato pedir).
 - Validação: `return Response(serializer.errors, status=400)`.
-- Não encontrado: `404` com `{'detail': '...'}` (ou a chave que o contrato fixar).
-- Cadastro/edição em `transaction.atomic()` quando houver mais de um write.
-- `serializer.save(usuario=request.user)` — nunca aceitar `usuario` / `usuario_id` do cliente.
-- Auditoria e timestamps: `criado_por` / `atualizado_por` na view ou no serviço, não no payload.
-
-### 2.7 Isolamento
-
-Dentro de `list` / `retrieve` / `update` / `destroy`:
-
-```python
-Despesa.objects.filter(pk=pk, usuario=request.user)
-```
-
-Recurso de outro usuário → 404 (não 200 vazio com dado alheio). Teste `test_usuario_nao_acessa_*`.
+- 404: `{"detail": "..."}`.
+- Mais de um write: `transaction.atomic()`.
+- **Create:** `serializer.save(usuario=request.user, criado_por=request.user)`. Não setar `atualizado_por` / `atualizado_em`.
+- **Update:** `serializer.save(atualizado_por=request.user)`.
+- Nunca aceitar `usuario` / `usuario_id` / `criado_por` do cliente.
 
 ---
 
-## 3. Exemplo completo de view
+## 3. Model padrão
+
+Toda entidade de domínio herda `ModeloPadrao`. Não redefinir esses campos no model filho.
 
 ```python
-import logging
-
-from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework import generics, status, viewsets
-from rest_framework.authentication import SessionAuthentication
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-from rest_framework_simplejwt.authentication import JWTAuthentication
-
-from apps.financeiro.models import Despesa
-from apps.financeiro.serializers.despesas import DespesaSerializer
-
-logger = logging.getLogger(__name__)
+from apps.comum.models.padrao import ModeloPadrao
 
 
-class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
-    serializer_class = DespesaSerializer
-    permission_classes = [IsAuthenticated]
-    authentication_classes = (JWTAuthentication, SessionAuthentication)
+class Despesa(ModeloPadrao):
+    descricao = models.CharField(max_length=255)
+    ...
+```
 
-    @extend_schema(
-        parameters=[
-            OpenApiParameter(
-                name="search",
-                description="Texto de pesquisa.",
-                required=False,
-                type=str,
-                location=OpenApiParameter.QUERY,
-            ),
-        ],
-        responses={200: DespesaSerializer(many=True)},
-    )
-    def list(self, request):
-        despesas = Despesa.objects.filter(usuario=request.user).order_by(
-            "-criado_em"
-        )
-        busca = request.query_params.get("search")
-        if busca:
-            despesas = despesas.filter(descricao__icontains=busca)
+Campos da classe base:
 
-        serializer = self.get_serializer(despesas, many=True)
-        logger.info("Listagem de despesas. total=%s", len(serializer.data))
-        return Response(serializer.data)
+- `id` (UUID)
+- `criado_em` (`auto_now_add`)
+- `criado_por` (FK usuário, nulo só no primeiro instante do cadastro)
+- `atualizado_em` / `atualizado_por` (nulos na criação; preenchidos só em edição)
+- `excluido` (bool, default `False`)
+- `excluido_em` / `excluido_por`
 
-    @extend_schema(
-        request=DespesaSerializer,
-        responses={201: DespesaSerializer, 400: None},
-    )
-    def create(self, request):
-        serializer = self.get_serializer(data=request.data)
-        if not serializer.is_valid():
-            logger.warning(
-                "Cadastro de despesa inválido. errors=%s", serializer.errors
-            )
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+`objects` omite `excluido=True`. `todos` devolve inclusive excluídos. `delete()` levanta `ExclusaoFisicaProibida`. Use `excluir_logicamente(por=request.user)`.
 
-        despesa = serializer.save(
-            usuario=request.user,
-            criado_por=request.user,
-            atualizado_por=request.user,
-        )
-        logger.info("Despesa cadastrada. id=%s", despesa.pk)
-        return Response(
-            self.get_serializer(despesa).data,
-            status=status.HTTP_201_CREATED,
-        )
+Um model concreto por arquivo. Model abstrato compartilhado só em `apps/comum/models/padrao.py`.
 
-    @extend_schema(responses={200: DespesaSerializer, 404: None})
-    def retrieve(self, request, pk=None):
-        despesa = Despesa.objects.filter(pk=pk, usuario=request.user).first()
-        if despesa is None:
-            logger.warning("Despesa não encontrada. pk=%s", pk)
-            return Response(
-                {"detail": "Despesa não encontrada."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        return Response(self.get_serializer(despesa).data)
+---
+
+## 4. Enums
+
+Um `TextChoices` por arquivo em `enums/<nome>.py`. O model importa o enum; não aninhar `class Tipo(models.TextChoices)` dentro do model se o enum for público.
+
+```python
+from django.db import models
+
+
+class TipoRenda(models.TextChoices):
+    SALARIO = "salario", "Salário"
+    EXTRA = "extra", "Extra"
 ```
 
 ---
 
-## 4. Serializers
+## 5. Serializers
 
-O serializer vive em `serializers/<recurso>.py`, **um arquivo por serializer**. A view importa de `apps.<app>.serializers.<recurso>`.
+Um arquivo por serializer. Import: `from apps.financeiro.serializers.despesas import DespesaSerializer`.
 
-```python
-from apps.financeiro.serializers.despesas import DespesaSerializer
-```
+**Proibido `fields = '__all__'`.** Sempre listar campos. Não expor `usuario`, `criado_por`, `atualizado_por`, `excluido`, `excluido_em`, `excluido_por` para o cliente gravar.
 
-### 4.1 Nunca `fields = '__all__'`
-
-**Proibido.** Sempre listar os campos explicitamente.
-
-Motivos: o schema do Swagger, o payload de escrita e a resposta passam a ser controlados; campo novo no model não vaza sozinho para a API.
+### 5.1 ModelSerializer — contrato 1:1 com o model
 
 ```python
-# ERRADO
-class Meta:
-    model = Despesa
-    fields = "__all__"
-
-# CERTO
-class Meta:
-    model = Despesa
-    fields = [
-        "id",
-        "descricao",
-        "valor",
-        "data_vencimento",
-        "criado_em",
-    ]
-    read_only_fields = ["id", "criado_em"]
-```
-
-### 4.2 Regras
-
-- Um serializer por formato de entrada/saída (`List`, `Write`, `Detail`) se os campos forem diferentes.
-- Declarar no `Meta.fields` **todos** os campos que a API lê ou devolve.
-- FK: na escrita, `PrimaryKeyRelatedField` / campo do model; na leitura, devolver o `id`.
-- Não colocar `usuario`, `usuario_id`, `criado_por`, `atualizado_por`, `excluido_em` no payload do cliente.
-- Validação de campo: `validate_<campo>`. Validação cruzada: `validate`.
-- `to_representation` só quando o formato não é 1:1 com o model.
-- Cálculo de saldo **não** entra no serializer — serviço em `apps/financeiro`.
-
-### 4.3 Exemplo
-
-```python
-from rest_framework import serializers
-
-from apps.financeiro.models import Despesa
-
-
 class DespesaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Despesa
@@ -335,37 +214,88 @@ class DespesaSerializer(serializers.ModelSerializer):
             "criado_em",
         ]
         read_only_fields = ["id", "criado_em"]
-
-    def validate_valor(self, value):
-        if value <= 0:
-            raise serializers.ValidationError("O valor deve ser maior que zero.")
-        return value
 ```
 
-Se listagem e detalhe divergirem, arquivos distintos:
+### 5.2 ModelSerializer — resposta montada (`to_representation`)
 
-```text
-serializers/despesas.py       # DespesaSerializer (create/retrieve/update)
-serializers/despesas_list.py  # DespesaListSerializer
+Quando a API devolve formato aninhado (não 1:1), um arquivo só para esse contrato. `Meta.fields` lista as chaves **devolvidas**. `to_representation` monta o dict.
+
+```python
+class DespesaDetalheSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Despesa
+        fields = [
+            "id",
+            "descricao",
+            "valor",
+            "categoria",
+        ]
+
+    def to_representation(self, instance):
+        categoria = None
+        if instance.categoria_id:
+            categoria = {
+                "id": instance.categoria.id,
+                "nome": instance.categoria.nome,
+            }
+        return {
+            "id": instance.id,
+            "descricao": instance.descricao,
+            "valor": instance.valor,
+            "categoria": categoria,
+        }
 ```
 
-A view aponta `serializer_class` para o de escrita/detalhe. No `list`, importa o de listagem (ou sobrescreve `get_serializer_class` **sem** usar `queryset`).
+### 5.3 Serializer puro — ação / payload que não é um model
+
+```python
+class AtualizaCategoriaSerializer(serializers.Serializer):
+    categoria_id = serializers.UUIDField()
+    despesa_ids = serializers.ListField(child=serializers.UUIDField())
+```
+
+Validação de campo: `validate_<campo>`. Cruzada: `validate`. Saldo não entra no serializer.
 
 ---
 
-## 5. Checklist de PR
+## 6. Testes
 
-- [ ] Pastas da app: `views/`, `serializers/`, `helpers/` (e outras se existirem)
-- [ ] Um arquivo por recurso em cada pasta — sem `views.py` / `serializers.py` único na raiz
-- [ ] Uma única classe `*ViewSet` no arquivo da view
+Um arquivo `tests/test_<recurso>.py` por recurso (model, endpoint ou enum). Nome: `test_<comportamento_em_portugues>`.
+
+Obrigatório em endpoint autenticado: caso positivo + isolamento (`test_usuario_nao_acessa_*`).
+
+Cálculo: `Decimal`, não `float`.
+
+---
+
+## 7. Exemplo de view (create só com trilha de criação)
+
+```python
+despesa = serializer.save(
+    usuario=request.user,
+    criado_por=request.user,
+)
+```
+
+Edição:
+
+```python
+despesa = serializer.save(atualizado_por=request.user)
+```
+
+---
+
+## 8. Checklist de PR
+
+- [ ] Pastas: `views/`, `serializers/`, `models/`, `tests/` (e `enums/`, `helpers/` se existirem)
+- [ ] Um arquivo por recurso — sem `models.py` / `views.py` / `serializers.py` único na raiz
+- [ ] Model herda `ModeloPadrao`; um model por arquivo
+- [ ] Enum em `enums/` se houver `TextChoices`
+- [ ] Teste em `tests/test_<recurso>.py`
 - [ ] `class NomeViewSet(viewsets.ViewSet, generics.GenericAPIView)`
-- [ ] `serializer_class` e `permission_classes` no topo; **sem** `queryset`
-- [ ] CRUD nos métodos `list` / `create` / `retrieve` / `update` / `partial_update` / `destroy`
-- [ ] `@action` só se a URL não for CRUD padrão
-- [ ] `logger = logging.getLogger(__name__)` e logs nas operações
-- [ ] `@extend_schema` em todo endpoint (parâmetros, `request`, `responses`)
-- [ ] Serializer com lista explícita de `fields` — nunca `'__all__'`
-- [ ] Auth `JWTAuthentication` + `SessionAuthentication`
-- [ ] 400 com `serializer.errors`; 404 quando o recurso da URL não existe
-- [ ] Filtro `usuario=request.user`; teste de isolamento
-- [ ] Sem hard delete
+- [ ] Sem `queryset` na classe
+- [ ] Create só `criado_por` / `criado_em`; update preenche `atualizado_por`
+- [ ] `@extend_schema` + `logger` em todo endpoint
+- [ ] Serializer com `fields` explícito — nunca `'__all__'`
+- [ ] Auth JWT + Session
+- [ ] Filtro `usuario=request.user`; exclusão lógica; sem hard delete

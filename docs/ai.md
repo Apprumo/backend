@@ -50,10 +50,10 @@ Git é decisão humana. `.env` não é lido nem editado pela IA (`permissions.de
 - Rules Claude: `.claude/rules/`
 - Skills (comandos + procedimentos): `.claude/skills/`
 - Subagents: `.claude/agents/`
-- Padrão CRUD (views/serializers): `docs/padrao_crud.md`
+- Padrão CRUD (views, serializers, models, testes, enums): `docs/padrao_crud.md`
+- Exclusão lógica / sem hard delete: `docs/auditoria.md`
 - PLANs: `docs/plans/`
 - Relatórios de bug: `docs/bugs/`
 - Hospedagem: `docs/hospedagem.md`
 - Frontend Angular: `docs/frontend.md`
-- Auditoria / sem hard delete: `docs/auditoria.md`
 - Postgres local: `docs/desenvolvimento.md`

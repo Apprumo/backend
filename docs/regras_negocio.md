@@ -673,7 +673,7 @@ O sistema deverá extrair automaticamente:
 * Nenhuma renda pode existir fora do período válido.
 * Alterações devem refletir imediatamente nos cálculos financeiros.
 * O sistema deve preservar integridade histórica dos dados.
-* Nenhum registro de domínio é apagado fisicamente (exclusão lógica + auditoria: `docs/auditoria.md`).
+* Nenhum registro de domínio é apagado fisicamente (exclusão lógica: `docs/auditoria.md`).
 
 ---
 

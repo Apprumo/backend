@@ -24,6 +24,6 @@ def create(self, request):
 ```
 
 - Não declare `usuario` como campo gravável no serializer de create/update.
-- Exclusão: só lógica (`excluido_em`). Proibido `QuerySet.delete()`.
+- Exclusão: só lógica (`excluido`). Proibido `QuerySet.delete()`.
 - Teste: `test_usuario_nao_acessa_recurso_de_outro` → 404/403.
 - Exceção (despesas compartilhadas): só com regra em `docs/permissoes.md` e teste dos dois lados.

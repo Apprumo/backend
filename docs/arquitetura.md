@@ -16,7 +16,8 @@ Idioma do código e da API: **pt-BR** (`AGENTS.md`). Banco: **PostgreSQL**. Depl
 backend/
 │
 ├── apps/
-│   ├── autenticacao/          # views/, serializers/, helpers/, urls.py
+│   ├── comum/                 # ModeloPadrao (abstrato)
+│   ├── autenticacao/          # views/, serializers/, models/, tests/, enums/, helpers/, urls.py
 │   ├── financeiro/
 │   ├── cartoes/
 │   ├── parcelamentos/
@@ -46,7 +47,11 @@ Responsável por:
 * recuperação de senha;
 * permissões.
 
-Layout da API: `docs/padrao_crud.md` (`views/<recurso>.py`, `serializers/<recurso>.py`, sem `queryset` na view).
+Layout da API e models: `docs/padrao_crud.md`.
+
+## comum
+
+Infraestrutura: `ModeloPadrao`, managers de exclusão lógica, `ExclusaoFisicaProibida`. Sem regra financeira.
 
 ---
 

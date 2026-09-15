@@ -27,9 +27,9 @@ Exceções só da biblioteca: `request.user`, `settings`, `objects`, etc. O camp
 | Fórmulas de saldo | `docs/calculos_financeiro.md` |
 | Fluxos (criar, pagar, aportar) | `docs/fluxos_financeiros.md` |
 | Contrato HTTP | `docs/api_rest.md` |
-| Padrão CRUD (views/serializers) | `docs/padrao_crud.md` |
+| Padrão (views, serializers, models, testes, enums) | `docs/padrao_crud.md` |
 | UUID, Decimal, UTC, exclusão lógica | `docs/modelagem_de_dados.md` |
-| Auditoria (sem hard delete) | `docs/auditoria.md` |
+| Exclusão lógica | `docs/auditoria.md` |
 | Hospedagem (Vercel + Postgres) | `docs/hospedagem.md` |
 | Postgres local (sem Docker) | `docs/desenvolvimento.md` |
 | Frontend Angular (contrato) | `docs/frontend.md` |
@@ -40,8 +40,8 @@ Exceções só da biblioteca: `request.user`, `settings`, `objects`, etc. O camp
 
 - Tenant: filtrar por `usuario=request.user`. Nunca aceitar `usuario_id` / `user_id` no body.
 - Dinheiro: `Decimal`, nunca `float`. Arredondamento: 2 casas, `ROUND_HALF_UP`.
-- IDs UUID; datas UTC; trilha `criado_em` / `atualizado_em` / `criado_por` / `atualizado_por` em toda entidade.
-- Sem hard delete: só exclusão lógica (`excluido_em`). `RegistroAuditoria` append-only (`docs/auditoria.md`).
+- IDs UUID; datas UTC; trilha `criado_em` / `criado_por` na criação e `atualizado_em` / `atualizado_por` só na edição.
+- Sem hard delete: só exclusão lógica (`excluido`). Trilha na entidade (`ModeloPadrao`). Logs com `logger` (`docs/auditoria.md`).
 - Cálculos de saldo só em serviços do app `financeiro`, nunca em view/serializer.
 - Reserva não é despesa; guardar dinheiro reduz saldo disponível.
 - Exceção de isolamento: despesas explicitamente compartilhadas (`docs/permissoes.md`).
