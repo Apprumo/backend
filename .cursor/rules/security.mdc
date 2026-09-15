@@ -6,7 +6,8 @@ alwaysApply: false
 
 # Segurança e isolamento
 
-- Queryset: `Model.objects.filter(..., usuario=self.request.user)`.
+- Queryset: `Model.objects.filter(..., usuario=self.request.user)` e `excluido_em` nulo.
+- Sem `QuerySet.delete()` em domínio. Auditoria em mutações (`docs/auditoria.md`).
 - `serializer.save(usuario=request.user)` — nunca `usuario_id` do cliente.
 - Teste: `test_usuario_nao_acessa_recurso_de_outro` (404/403).
 - Sem log de senha/token/payload financeiro completo.

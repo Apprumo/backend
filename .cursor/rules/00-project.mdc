@@ -12,4 +12,5 @@ Siga `AGENTS.md`. Leia o doc de domínio antes de implementar (`docs/ai.md` tem 
 - Parar e pedir OK antes de migration, contrato HTTP ou fórmula de saldo.
 - Não commit/push sem pedido explícito. Não editar `.env`.
 - API fora da Vercel; Postgres gerenciado via `DATABASE_URL` (`docs/hospedagem.md`).
+- Sem hard delete; auditoria append-only (`docs/auditoria.md`).
 - MVP e ordem: `docs/roadmap.md`.

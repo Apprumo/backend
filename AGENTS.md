@@ -27,8 +27,10 @@ Exceções só da biblioteca: `request.user`, `settings`, `objects`, etc. O camp
 | Fórmulas de saldo | `docs/calculos_financeiro.md` |
 | Fluxos (criar, pagar, aportar) | `docs/fluxos_financeiros.md` |
 | Contrato HTTP | `docs/api_rest.md` |
-| UUID, Decimal, UTC | `docs/modelagem_de_dados.md` |
+| UUID, Decimal, UTC, exclusão lógica | `docs/modelagem_de_dados.md` |
+| Auditoria (sem hard delete) | `docs/auditoria.md` |
 | Hospedagem (Vercel + Postgres) | `docs/hospedagem.md` |
+| Postgres local (sem Docker) | `docs/desenvolvimento.md` |
 | Frontend Angular (contrato) | `docs/frontend.md` |
 | Ordem de entrega | `docs/roadmap.md` |
 | Harness de IA | `docs/ai.md` |
@@ -37,7 +39,8 @@ Exceções só da biblioteca: `request.user`, `settings`, `objects`, etc. O camp
 
 - Tenant: filtrar por `usuario=request.user`. Nunca aceitar `usuario_id` / `user_id` no body.
 - Dinheiro: `Decimal`, nunca `float`. Arredondamento: 2 casas, `ROUND_HALF_UP`.
-- IDs UUID; datas UTC; `criado_em` / `atualizado_em` em toda entidade.
+- IDs UUID; datas UTC; trilha `criado_em` / `atualizado_em` / `criado_por` / `atualizado_por` em toda entidade.
+- Sem hard delete: só exclusão lógica (`excluido_em`). `RegistroAuditoria` append-only (`docs/auditoria.md`).
 - Cálculos de saldo só em serviços do app `financeiro`, nunca em view/serializer.
 - Reserva não é despesa; guardar dinheiro reduz saldo disponível.
 - Exceção de isolamento: despesas explicitamente compartilhadas (`docs/permissoes.md`).
@@ -61,6 +64,7 @@ Exceções só da biblioteca: `request.user`, `settings`, `objects`, etc. O camp
 - App “god” misturando cartão + despesa + reserva.
 - Lógica financeira no cliente (Angular só chama a API e formata BRL).
 - Queryset sem escopo de usuário “só neste endpoint”.
+- Hard delete / `QuerySet.delete()` em entidade de domínio.
 - Editar migration antiga; criar uma nova.
 - Commitar `.env` ou secrets.
 - Reescrever `docs/` sem pedido.

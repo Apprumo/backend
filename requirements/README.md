@@ -22,6 +22,8 @@ Produção: `pip install -r requirements/production.txt`
 
 Não commitar `.venv` nem `.env`. Copie `.env.example`.
 
-Banco: PostgreSQL (`DATABASE_URL`). Produção: provedor gerenciado (Neon sugerido) — `docs/hospedagem.md`.
+Banco em desenvolvimento: Postgres **local, sem Docker** — `docs/desenvolvimento.md` (`make banco`, `make migrate`).
+Produção: `DATABASE_URL` de provedor gerenciado — `docs/hospedagem.md`.
+Testes (`make teste`) usam SQLite em memória e não precisam do Postgres.
 Agendamentos Celery: `beat_schedule` na config. `django-celery-beat` ainda não declara suporte a Django 6.1.
 Cliente Redis pinado em **6.4.0**: Celery/Kombu 5.6 ainda exige `redis<6.5` (a 8.1.0 do PyPI conflita).

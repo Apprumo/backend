@@ -35,7 +35,7 @@ Versões pinadas em `requirements/` (conferidas em 2026-09-15):
 - django-cors-headers (frontend na Vercel)
 - gunicorn / WhiteNoise
 
-Setup: `make requirements` e `make env` (detalhe em `requirements/README.md`). Variáveis: `.env.example`.
+Setup: `make requirements`, `make env`, `make banco` (Postgres local). Detalhe: `docs/desenvolvimento.md` e `requirements/README.md`.
 Hospedagem (API ≠ Vercel; Postgres gerenciado): `docs/hospedagem.md`.
 Frontend (outro repo): Angular 22 na Vercel — `docs/frontend.md`.
 

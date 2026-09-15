@@ -20,7 +20,8 @@ Opções compatíveis com frontend na Vercel (escolha na hora do deploy; não tr
 2. **Supabase** — Postgres + extras; usar só o banco se não precisarmos do resto.
 3. **Railway / Render Postgres** — simples se a API já estiver no mesmo provedor.
 
-Local: Postgres no Docker ou instalado na máquina, mesma URL.
+Local **sem Docker**: Postgres instalado na máquina — `docs/desenvolvimento.md`.
+Produção: provedor gerenciado (Neon sugerido) — este doc.
 
 Regras:
 

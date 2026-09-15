@@ -23,8 +23,9 @@ apps/<nome>/
   tests/
 ```
 
-- PK UUID, timestamps `criado_em`/`atualizado_em`, FK `usuario` onde for entidade financeira.
+- PK UUID, timestamps `criado_em`/`atualizado_em`/`excluido_em`, FKs `criado_por`/`atualizado_por`/`excluido_por` e `usuario` onde for entidade financeira.
 - Nomes de módulo, classe e arquivo em pt-BR (`models.py` pode ficar; classes `Despesa`, `Renda`).
+- Sem `Model.delete()` que apague linha. Auditoria em `docs/auditoria.md`.
 - Não coloque cálculo de saldo aqui se o app não for `financeiro` — chame o serviço de lá.
 - Registre em `INSTALLED_APPS` e `config` urls sob `/api/v1/` (rotas em português) quando o projeto Django existir.
 - Sem lógica na primeira commit além do esqueleto, a menos que a tarefa peça o domínio.

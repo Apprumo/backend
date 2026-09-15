@@ -16,11 +16,12 @@ DJANGO := $(VENV_PY) manage.py
 PYTEST := $(VENV_PY) -m pytest
 RUFF := $(VENV_PY) -m ruff
 
-.PHONY: ajuda requirements instalar setup-dev env migrate migrations run teste lint format superusuario
+.PHONY: ajuda requirements instalar setup-dev env banco migrate migrations run teste lint format superusuario
 
 ajuda:
 	@echo "Alvos:"
 	@echo "  make requirements   venv env/ + requirements/development.txt"
+	@echo "  make banco          cria papel/banco Postgres local (sudo postgres)"
 	@echo "  make env            copia .env.example se ainda nao existir .env"
 	@echo "  make migrate        django migrate"
 	@echo "  make migrations     django makemigrations"
@@ -39,6 +40,11 @@ requirements instalar setup-dev:
 env:
 	@test -f .env || cp .env.example .env
 	@echo ".env ok (nao commitar)."
+
+# Postgres local, sem Docker. Ver docs/desenvolvimento.md.
+banco:
+	sudo -u postgres psql -f scripts/criar_banco_local.sql
+	@echo "Banco local ok. DATABASE_URL=postgres://apprumo:apprumo@localhost:5432/apprumo"
 
 migrate:
 	$(DJANGO) migrate

@@ -8,7 +8,7 @@ Somente leitura. Não edite código. Não faça git commit/push/PR.
 
 Classifique cada achado:
 
-- **BLOQUEANTE**: isolamento furado, `float` em dinheiro, fórmula divergente de `docs/calculos_financeiro.md`, `usuario_id` do cliente, identificadores em inglês no nosso código, secret no diff, tentativo de deploy Django na Vercel, SQLite em produção.
+- **BLOQUEANTE**: isolamento furado, `float` em dinheiro, fórmula divergente de `docs/calculos_financeiro.md`, `usuario_id` do cliente, hard delete, identificadores em inglês no nosso código, secret no diff, tentativo de deploy Django na Vercel, SQLite em produção.
 - **IMPORTANTE**: teste de isolamento ausente, lógica na view, contrato sem OpenAPI, queryset ineficiente.
 - **SUGESTÃO**: estilo, nome, extração menor.
 

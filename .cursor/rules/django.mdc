@@ -8,6 +8,6 @@ alwaysApply: false
 
 - Um app por domínio em `apps/` (`docs/arquitetura.md`). Nomes em pt-BR.
 - `/api/v1/despesas/` etc. (`docs/api_rest.md`) + Simple JWT + spectacular em pt-BR.
-- UUID, UTC, `criado_em`/`atualizado_em`, `LANGUAGE_CODE=pt-br`.
+- UUID, UTC, `criado_em`/`atualizado_em`/`excluido_em`, `LANGUAGE_CODE=pt-br`. Sem hard delete (`docs/auditoria.md`).
 - Regra de negócio em `services/`, não no serializer além de campo.
 - Não gerar deploy Vercel para este Django (`docs/hospedagem.md`).
