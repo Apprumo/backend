@@ -1,0 +1,45 @@
+import logging
+
+from django.contrib.auth.hashers import check_password
+from drf_spectacular.utils import extend_schema
+from rest_framework import generics, status, viewsets
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework_simplejwt.authentication import JWTAuthentication
+
+from apps.autenticacao.helpers.tokens import tokens_para
+from apps.autenticacao.models import Usuario
+from apps.autenticacao.serializers.login import LoginSerializer
+from apps.autenticacao.serializers.tokens import TokensSerializer
+
+logger = logging.getLogger(__name__)
+
+
+class LoginViewSet(viewsets.ViewSet, generics.GenericAPIView):
+    serializer_class = LoginSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = (JWTAuthentication, SessionAuthentication)
+
+    @extend_schema(
+        request=LoginSerializer,
+        responses={200: TokensSerializer, 400: None, 401: None},
+    )
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            logger.warning("Login inválido. errors=%s", serializer.errors)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"]
+        senha = serializer.validated_data["senha"]
+        usuario = Usuario.objects.filter(email__iexact=email).first()
+        if usuario is None or not check_password(senha, usuario.password):
+            logger.warning("Login recusado. email=%s", email)
+            return Response(
+                {"detail": "E-mail ou senha inválidos."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        logger.info("Login concluído. id=%s", usuario.pk)
+        return Response(tokens_para(usuario), status=status.HTTP_200_OK)
