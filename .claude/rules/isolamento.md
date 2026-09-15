@@ -11,7 +11,7 @@ Cada entidade financeira pertence a um usuário. Um usuário não lê, edita nem
 Expense.objects.filter(id=expense_id)
 serializer.save()  # usuario_id no payload
 
-# CERTO
+# CERTO (dentro do método da view; sem queryset na classe)
 Despesa.objects.filter(id=despesa_id, usuario=request.user)
 serializer.save(usuario=request.user)
 ```

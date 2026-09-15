@@ -27,6 +27,7 @@ Exceções só da biblioteca: `request.user`, `settings`, `objects`, etc. O camp
 | Fórmulas de saldo | `docs/calculos_financeiro.md` |
 | Fluxos (criar, pagar, aportar) | `docs/fluxos_financeiros.md` |
 | Contrato HTTP | `docs/api_rest.md` |
+| Padrão CRUD (views/serializers) | `docs/padrao_crud.md` |
 | UUID, Decimal, UTC, exclusão lógica | `docs/modelagem_de_dados.md` |
 | Auditoria (sem hard delete) | `docs/auditoria.md` |
 | Hospedagem (Vercel + Postgres) | `docs/hospedagem.md` |
@@ -48,6 +49,7 @@ Exceções só da biblioteca: `request.user`, `settings`, `objects`, etc. O camp
 ## Stack e layout
 
 - Apps em `apps/` conforme `docs/arquitetura.md`. Um app por domínio.
+- API: `views/`, `serializers/`, `helpers/` por recurso (`docs/padrao_crud.md`). `urls.py` na app.
 - Configuração em `config/`. API em `/api/v1/` com rotas em português (`docs/api_rest.md`).
 - Postgres via `DATABASE_URL` (local ou gerenciado). Este backend **não** vai para a Vercel — ver `docs/hospedagem.md`.
 - Dependências em `requirements/`. Python `>=3.12` (alvo 3.13). Comandos do dia a dia: `make ajuda` (venv em `env/`).

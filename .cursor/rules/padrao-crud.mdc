@@ -1,0 +1,19 @@
+---
+description: Padrão obrigatório de ViewSet, serializers e pastas por recurso
+globs: "**/views/**/*.py,**/serializers/**/*.py,**/helpers/**/*.py"
+alwaysApply: false
+---
+
+# Padrão CRUD (views / serializers)
+
+Fonte: `docs/padrao_crud.md`.
+
+- Pastas `views/`, `serializers/`, `helpers/` — um arquivo por recurso. Sem `views.py` na raiz.
+- `class NomeViewSet(viewsets.ViewSet, generics.GenericAPIView)`.
+- `serializer_class` e `permission_classes` no topo. **Não** declarar `queryset`.
+- Filtrar com `usuario=request.user` dentro do método.
+- CRUD: `list` / `create` / `retrieve` / `update` / `partial_update` / `destroy`. `@action` só fora desse CRUD.
+- `@extend_schema` em todo método. `logger` no módulo.
+- Serializer: lista explícita de `fields`. Proibido `'__all__'`.
+- Auth: `JWTAuthentication` + `SessionAuthentication`.
+- `DELETE` = exclusão lógica. Sem `usuario` no body.

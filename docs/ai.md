@@ -50,6 +50,7 @@ Git é decisão humana. `.env` não é lido nem editado pela IA (`permissions.de
 - Rules Claude: `.claude/rules/`
 - Skills (comandos + procedimentos): `.claude/skills/`
 - Subagents: `.claude/agents/`
+- Padrão CRUD (views/serializers): `docs/padrao_crud.md`
 - PLANs: `docs/plans/`
 - Relatórios de bug: `docs/bugs/`
 - Hospedagem: `docs/hospedagem.md`

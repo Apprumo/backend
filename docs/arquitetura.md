@@ -16,7 +16,7 @@ Idioma do código e da API: **pt-BR** (`AGENTS.md`). Banco: **PostgreSQL**. Depl
 backend/
 │
 ├── apps/
-│   ├── autenticacao/
+│   ├── autenticacao/          # views/, serializers/, helpers/, urls.py
 │   ├── financeiro/
 │   ├── cartoes/
 │   ├── parcelamentos/
@@ -45,6 +45,8 @@ Responsável por:
 * JWT;
 * recuperação de senha;
 * permissões.
+
+Layout da API: `docs/padrao_crud.md` (`views/<recurso>.py`, `serializers/<recurso>.py`, sem `queryset` na view).
 
 ---
 
