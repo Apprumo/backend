@@ -1,0 +1,13 @@
+---
+paths: "**/*.py"
+---
+
+# Django / DRF
+
+- Apps em `apps/<dominio>/` (ver `docs/arquitetura.md`). Não criar app genérico.
+- API prefixo `/api/v1/`, rotas e schemas em pt-BR (`docs/api_rest.md`). JWT. ViewSets: `IsAuthenticated`.
+- Camadas: model → serializer → viewset (queryset por `usuario`) → `services/` para regra → teste.
+- OpenAPI via drf-spectacular (textos em pt-BR). Filtros via django-filter, restritos ao usuário.
+- UUID PK; `criado_em` / `atualizado_em`; DateTime em UTC; `LANGUAGE_CODE=pt-br`.
+- Lógica financeira não fica em serializer `validate_*` além de invariantes de campo.
+- Celery para geração de parcelas, recálculo e jobs — payload mínimo (IDs). Worker não roda na Vercel.

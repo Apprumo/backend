@@ -33,7 +33,8 @@ As seguintes entidades devem obrigatoriamente estar associadas a um usuário:
 * categorias;
 * grupos de divisão;
 * planejamentos;
-* objetivos de reserva.
+* objetivos de reserva;
+* investimentos (ativos da carteira).
 
 ---
 
@@ -576,15 +577,78 @@ Possíveis evoluções futuras:
 
 ---
 
-# 12. Importação de Fatura (Funcionalidade Futura)
+# 12. Investimentos e demonstrativo da carteira
 
-## 12.1 Objetivo
+Funcionalidade de **Fase 4** (`docs/roadmap.md`). Não entra no MVP. Cadastro manual da carteira; o sistema é o demonstrativo. Sem corretora, Open Finance nem cotação automática nesta fase.
+
+## 12.1 Conceito
+
+O usuário registra cada **ativo** que possui. O backend agrega a **carteira**: totais, rentabilidade e distribuição. Não é só um valor solto de “patrimônio investido”.
+
+Investimento **não** é despesa. Aporte na carteira reduz o saldo disponível (dinheiro sai do caixa). Resgate aumenta o saldo disponível.
+
+Cálculos da carteira só em serviços de `apps/investimentos`. O Angular só exibe o que a API devolver.
+
+## 12.2 Ativo
+
+Todo ativo pertence a um usuário e deve ter:
+
+| Campo | Descrição |
+| --- | --- |
+| Nome | Ex.: Tesouro Selic, PETR4, fundo X |
+| Tipo | `renda_fixa`, `acao`, `fii`, `tesouro`, `cripto`, `fundo`, `outro` |
+| Instituição | Corretora ou banco (texto livre) |
+| Valor aplicado | Soma do que foi investido (custo) |
+| Valor atual | Marcação informada pelo usuário |
+| Quantidade | Opcional (cotas, ações) |
+| Data da aplicação inicial | Opcional |
+| Observação | Opcional |
+| Status | `ativo` ou `encerrado` |
+
+Sem `usuario_id` no body. Isolamento igual às demais entidades.
+
+## 12.3 Movimentações
+
+Cada alteração de caixa na carteira gera histórico:
+
+* **aporte** — aplica dinheiro; exige saldo disponível; aumenta `valor_aplicado` e `valor_atual`;
+* **resgate** — sai da carteira para o caixa; reduz posição; não pode resgatar acima do `valor_atual`;
+* **atualizacao_valor** — só corrige `valor_atual` (marcação a mercado); **não** mexe no saldo em caixa.
+
+Não apagar histórico ao encerrar o ativo.
+
+## 12.4 Demonstrativo (somente leitura)
+
+A API de demonstrativo devolve, sempre calculada no backend:
+
+* lista de ativos ativos (aplicado, atual, resultado, rentabilidade %);
+* totais da carteira: aplicado, atual, resultado (`atual − aplicado`);
+* rentabilidade da carteira: `(atual − aplicado) / aplicado` (zero se aplicado = 0);
+* distribuição percentual por tipo e por ativo, sobre o **valor atual**.
+
+Arredondamento: 2 casas, `ROUND_HALF_UP`. Percentual da distribuição também com 2 casas; a soma pode ser ajustada no último item para fechar 100%.
+
+## 12.5 Relação com o saldo
+
+* **Saldo atual** (caixa) não inclui valor na carteira. Fórmula em `docs/calculos_financeiro.md` permanece.
+* **Patrimônio investido** = soma dos `valor_atual` dos ativos `ativo`.
+* **Patrimônio total** (visão futura, se a tela pedir): saldo atual + reserva guardada + patrimônio investido. Não misturar os três no mesmo campo.
+
+## 12.6 Fora desta fase
+
+Dividendos, preço médio automático, importação de nota, integração com corretora e gráficos avançados ficam para depois da Fase 4 básica.
+
+---
+
+# 13. Importação de Fatura (Funcionalidade Futura)
+
+## 13.1 Objetivo
 
 O sistema deverá permitir importação de faturas em PDF.
 
 ---
 
-## 12.2 Informações Extraídas
+## 13.2 Informações Extraídas
 
 O sistema deverá extrair automaticamente:
 
@@ -594,16 +658,16 @@ O sistema deverá extrair automaticamente:
 
 ---
 
-## 12.3 Regras
+## 13.3 Regras
 
 * Despesas importadas devem ser editáveis.
 * O usuário deve validar informações extraídas.
 
 ---
 
-# 13. Consistência e Integridade
+# 14. Consistência e Integridade
 
-## 13.1 Regras Gerais
+## 14.1 Regras Gerais
 
 * Nenhuma despesa pode existir sem usuário proprietário.
 * Nenhuma renda pode existir fora do período válido.
@@ -612,6 +676,6 @@ O sistema deverá extrair automaticamente:
 
 ---
 
-# 14. Considerações Finais
+# 15. Considerações Finais
 
 As regras de negócio descritas neste documento representam a base funcional do sistema **Apprumo** e devem ser respeitadas independentemente da tecnologia utilizada no frontend ou em futuras integrações do sistema.

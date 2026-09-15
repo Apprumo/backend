@@ -19,18 +19,32 @@ O objetivo do projeto é centralizar o gerenciamento financeiro do usuário em u
 
 ## Backend
 
-- Python
-- Django
+- Python 3.12+ (alvo 3.13)
+- Django 6.1
 - Django REST Framework
 - PostgreSQL
 
 ## Bibliotecas Principais
 
+Versões pinadas em `requirements/` (conferidas em 2026-09-15):
+
 - drf-spectacular
 - django-filter
 - Simple JWT
-- Celery
-- Redis
+- Celery + Redis
+- django-cors-headers (frontend na Vercel)
+- gunicorn / WhiteNoise
+
+Setup: `make requirements` e `make env` (detalhe em `requirements/README.md`). Variáveis: `.env.example`.
+Hospedagem (API ≠ Vercel; Postgres gerenciado): `docs/hospedagem.md`.
+Frontend (outro repo): Angular 22 na Vercel — `docs/frontend.md`.
+
+Idioma do projeto: **português brasileiro** (código, API, testes, docs).
+
+## Trabalho assistido por IA
+
+Fluxos, regras e portões: `docs/ai.md` (constituição em `AGENTS.md`).
+Hábito: `/nova-feature`, `/melhoria`, `/analisa-bug`, `/corrigir-bug`, `/revisar`.
 
 ---
 
@@ -137,18 +151,23 @@ AporteMensal = \frac{ValorObjetivo - ValorInicial}{QuantidadeDeMeses}
 
 ## Investimentos
 
-Controle inicial de:
+O app funciona como **demonstrativo da carteira**: o usuário cadastra cada ativo (ações, Tesouro, FIIs, fundos, etc.) e o backend mostra totais, rentabilidade e distribuição.
 
-- patrimônio investido,
-- valor aplicado,
-- valor atual.
+Controle da Fase 4:
 
-Expansões futuras:
+- cadastro de ativos,
+- valor aplicado e valor atual,
+- aportes e resgates (afetam o caixa),
+- demonstrativo agregado.
+
+Expansões depois da Fase 4:
 
 - dividendos,
-- preço médio,
+- preço médio automático,
 - integração com corretoras,
-- gráficos.
+- gráficos avançados.
+
+Regras: `docs/regras_negocio.md` §12. Fora do MVP.
 
 ---
 
@@ -173,6 +192,8 @@ backend/
 ├── docs/
 └── manage.py
 ```
+
+Linguagem: pt-BR. Banco: PostgreSQL. Deploy da API: não usar Vercel — ver `docs/hospedagem.md`.
 
 ---
 
@@ -267,6 +288,8 @@ O backend deve garantir:
 - separação de responsabilidades.
 
 Toda lógica financeira deverá existir exclusivamente no backend.
+
+Código, API, testes e mensagens em **pt-BR**. Instantes no banco em UTC.
 
 ---
 

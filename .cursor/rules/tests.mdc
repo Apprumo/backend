@@ -1,0 +1,12 @@
+---
+description: Testes de isolamento e cálculo junto com a feature
+globs: "**/test*.py"
+alwaysApply: false
+---
+
+# Testes
+
+- Toda view autenticada: caso positivo + caso de isolamento (outro usuário).
+- Todo cálculo de saldo: asserts com `Decimal`, não float.
+- Nomes em pt-BR: `test_usuario_nao_acessa_despesa_de_outro`. Model Bakery.
+- Não mockar o serviço de saldo quando o teste é da fórmula.

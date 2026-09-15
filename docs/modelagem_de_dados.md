@@ -2,10 +2,11 @@
 
 ## Convenções
 
+- Nomes de entidade e campo em **pt-BR** no código (`Despesa`, `usuario`, `data_vencimento`)
 - UUID em todas as entidades
-- created_at e updated_at obrigatórios
+- `criado_em` e `atualizado_em` obrigatórios
 - Decimal para valores monetários
-- UTC como padrão de data
+- UTC no banco; `LANGUAGE_CODE = pt-br`
 
 ---
 
@@ -62,3 +63,25 @@
 - valor alvo
 - valor atual
 - status
+
+---
+
+### Investimento (ativo da carteira)
+
+Fase 4. Entidade `Investimento`, campo `usuario`.
+
+- nome
+- tipo (`renda_fixa`, `acao`, `fii`, `tesouro`, `cripto`, `fundo`, `outro`)
+- instituicao
+- valor_aplicado
+- valor_atual
+- quantidade (opcional)
+- data_aplicacao_inicial (opcional)
+- status (`ativo`, `encerrado`)
+
+### Movimentação de investimento
+
+- investimento
+- tipo (`aporte`, `resgate`, `atualizacao_valor`)
+- valor
+- data

@@ -151,6 +151,10 @@ activemq-data/
 .env
 .envrc
 .venv
+
+# Claude / Cursor — overrides locais (não versionar)
+CLAUDE.local.md
+.claude/settings.local.json
 env/
 venv/
 ENV/

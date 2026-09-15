@@ -1,7 +1,7 @@
 # Roadmap
 
 ## MVP
-- auth
+- autenticação
 - despesas
 - rendas
 
@@ -14,5 +14,5 @@
 - planejamento
 
 ## Fase 4
-- investimentos
+- investimentos: cadastro de ativos e **demonstrativo da carteira** (totais, rentabilidade, distribuição)
 - dashboards

@@ -1,0 +1,15 @@
+---
+description: Isolamento, dinheiro e portões do Apprumo — vale em toda conversa
+alwaysApply: true
+---
+
+# Apprumo — invariantes
+
+Siga `AGENTS.md`. Leia o doc de domínio antes de implementar (`docs/ai.md` tem o índice).
+
+- Conversa e código em **pt-BR**. Campo `usuario=request.user`; nunca `user_id` no body.
+- `Decimal` para dinheiro; cálculos só em serviços de `apps/financeiro`.
+- Parar e pedir OK antes de migration, contrato HTTP ou fórmula de saldo.
+- Não commit/push sem pedido explícito. Não editar `.env`.
+- API fora da Vercel; Postgres gerenciado via `DATABASE_URL` (`docs/hospedagem.md`).
+- MVP e ordem: `docs/roadmap.md`.

@@ -1,0 +1,13 @@
+---
+description: Isolamento de dados e segurança do backend financeiro
+globs: "**/*.py"
+alwaysApply: false
+---
+
+# Segurança e isolamento
+
+- Queryset: `Model.objects.filter(..., usuario=self.request.user)`.
+- `serializer.save(usuario=request.user)` — nunca `usuario_id` do cliente.
+- Teste: `test_usuario_nao_acessa_recurso_de_outro` (404/403).
+- Sem log de senha/token/payload financeiro completo.
+- Celery: revalidar dono no worker. Migration antiga não se edita.

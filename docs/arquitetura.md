@@ -6,6 +6,8 @@ O backend do Apprumo será responsável por centralizar toda a lógica financeir
 
 Toda regra de negócio deve existir exclusivamente no backend.
 
+Idioma do código e da API: **pt-BR** (`AGENTS.md`). Banco: **PostgreSQL**. Deploy: `docs/hospedagem.md` (Angular na Vercel; esta API **não**). Contrato do front: `docs/frontend.md`.
+
 ---
 
 # Estrutura do Projeto
@@ -104,9 +106,12 @@ Responsável por:
 
 Responsável por:
 
-* patrimônio investido;
-* aportes;
-* valorização.
+* cadastro de ativos da carteira;
+* aportes e resgates;
+* atualização de valor (marcação);
+* demonstrativo (totais, rentabilidade, distribuição).
+
+Não calcula saldo de caixa (isso é `financeiro`). Ver `docs/regras_negocio.md` §12.
 
 ---
 
@@ -125,3 +130,11 @@ Responsável por:
 ---
 
 # Relacionamentos
+
+---
+
+# Hospedagem (resumo)
+
+- Postgres gerenciado (Neon, Supabase ou o Postgres do provedor da API), via `DATABASE_URL`.
+- API + Celery + Redis em plataforma com processo longo (Railway, Render, Fly.io, Cloud Run).
+- Frontend Angular na Vercel. Não publicar este Django como serverless na Vercel.

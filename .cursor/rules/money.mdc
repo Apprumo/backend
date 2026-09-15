@@ -1,0 +1,12 @@
+---
+description: Decimal, saldos e fórmulas financeiras do Apprumo
+globs: "**/*{financeiro,calculo,saldo,reserva,objetivo,parcelamento}*"
+alwaysApply: false
+---
+
+# Dinheiro
+
+- `Decimal`, nunca `float`. `DecimalField(max_digits=14, decimal_places=2)`.
+- `ROUND_HALF_UP`, 2 casas.
+- Fórmulas em `docs/calculos_financeiro.md`; código em serviços, não na view.
+- Reserva ≠ despesa. Mudança de fórmula exige OK explícito.

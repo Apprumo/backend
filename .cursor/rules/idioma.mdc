@@ -1,0 +1,13 @@
+---
+description: Tudo em português brasileiro — código, testes, mensagens e conversa
+alwaysApply: true
+---
+
+# Idioma pt-BR
+
+Responda em português brasileiro. Código, comentários, mensagens de API, testes, PLAN e commits novos também em pt-BR.
+
+- Modelos: `Despesa`, `Renda`, campo `usuario` (não `Expense` / `user`).
+- Rotas: `/api/v1/despesas/` (`docs/api_rest.md`), não `/expenses/`.
+- Testes: `test_<comportamento_em_portugues>`.
+- `request.user` é da API do Django; persistir em `usuario=request.user`. Nunca `user_id` no body.

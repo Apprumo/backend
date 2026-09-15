@@ -1,0 +1,21 @@
+[project]
+name = "apprumo-backend"
+version = "0.1.0"
+description = "Backend de controle financeiro pessoal (Django / DRF). Código e API em pt-BR."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+src = [".", "apps"]
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py", "*_tests.py"]
+testpaths = ["apps"]

@@ -11,3 +11,8 @@ Marcar pago → atualização de status → recalcular saldo
 
 ## Aporte
 Validar saldo → registrar aporte → atualizar objetivo
+
+## Investimento (Fase 4)
+Cadastrar ativo → (opcional) aporte com débito no caixa → demonstrativo agrega a carteira
+Atualizar valor atual → não mexe no caixa
+Resgatar → credita o caixa; atualiza posição
