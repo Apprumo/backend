@@ -45,7 +45,7 @@ src/
 
 Uma pasta de funcionalidade = uma fatia do `docs/arquitetura.md`. Sem “god module”. Componentes standalone; estado com signals; HTTP em serviços por funcionalidade (`despesa.service.ts`), nunca na tela.
 
-Rotas em português: `/entrar`, `/despesas`, `/rendas`, `/cartoes`, `/investimentos` (Fase 4).
+Rotas em português: `/entrar`, `/cadastro`, `/recuperar`, `/inicio`, `/despesas`, `/rendas`, `/categorias`, `/conta`, `/cartoes`, `/objetivos`, `/investimentos` (Fase 4). Mapa completo (o que cada tela chama, campos, estados): `docs/jornadas.md`.
 
 ## Design system (tokens)
 

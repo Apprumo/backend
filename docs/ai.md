@@ -56,4 +56,5 @@ Git é decisão humana. `.env` não é lido nem editado pela IA (`permissions.de
 - Relatórios de bug: `docs/bugs/`
 - Hospedagem: `docs/hospedagem.md`
 - Frontend Angular: `docs/frontend.md`
+- Jornadas (telas + API): `docs/jornadas.md`
 - Postgres local: `docs/desenvolvimento.md`

@@ -26,6 +26,7 @@ Exceções só da biblioteca: `request.user`, `settings`, `objects`, etc. O camp
 | Regras de domínio | `docs/regras_negocio.md` |
 | Fórmulas de saldo | `docs/calculos_financeiro.md` |
 | Fluxos (criar, pagar, aportar) | `docs/fluxos_financeiros.md` |
+| Jornadas (telas, rotas, campos) | `docs/jornadas.md` |
 | Contrato HTTP | `docs/api_rest.md` |
 | Padrão (views, serializers, models, testes, enums) | `docs/padrao_crud.md` |
 | UUID, Decimal, UTC, exclusão lógica | `docs/modelagem_de_dados.md` |

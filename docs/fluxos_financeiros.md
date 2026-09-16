@@ -1,5 +1,7 @@
 # Fluxos Financeiros
 
+Passos de domínio (criar, pagar, aportar). Telas e contrato HTTP por jornada: `docs/jornadas.md`.
+
 ## Criar Despesa
 Usuário cria despesa → validação → salva → recalcula saldo
 
