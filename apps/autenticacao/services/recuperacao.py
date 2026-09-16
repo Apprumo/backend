@@ -42,7 +42,7 @@ def decodificar_token(token_composto):
 
 def montar_link_redefinicao(token_composto):
     token_url = quote(token_composto, safe=".-_")
-    return f"{settings.FRONTEND_URL}/recuperar/nova?token={token_url}"
+    return f"{settings.FRONTEND_URL}/recuperar/nova#token={token_url}"
 
 
 def enviar_email_recuperacao(usuario, token_composto):

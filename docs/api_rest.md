@@ -24,8 +24,8 @@ Toda resposta JSON inclui `mensagem` (texto para o cliente). Sucesso **não** us
 - `POST /auth/sair/` — body: `refresh` → 200 com `mensagem`
 - `GET /auth/usuario/` — Bearer → 200 com `mensagem`, `id`, `nome`, `email`, `criado_em`
 - `POST /auth/usuario/excluir/` — Bearer → 200 com `mensagem` (exclusão lógica)
-- `POST /auth/recuperacao/` — body: `email` → 200 com `mensagem` e envio do link `{FRONTEND_URL}/recuperar/nova?token=...`; 404 se não houver conta com aquele e-mail
-- `POST /auth/recuperacao/confirmar/` — body: `token`, `nova_senha` → 200 com `mensagem` ou 400
+- `POST /auth/recuperacao/` — body: `email` → 200 com `mensagem` e link `{FRONTEND_URL}/recuperar/nova#token=...`; 404 se não houver conta; 429 se passar do limite
+- `POST /auth/recuperacao/confirmar/` — body: `token`, `nova_senha` → 200 com `mensagem`, 400 ou 429
 
 `usuario` / `usuario_id` nunca são aceitos no body. Senha não retorna no JSON.
 

@@ -1,6 +1,7 @@
 import logging
 
 from django.contrib.auth.hashers import check_password
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status, viewsets
 from rest_framework.authentication import SessionAuthentication
@@ -51,4 +52,6 @@ class LoginViewSet(viewsets.ViewSet, generics.GenericAPIView):
             )
 
         logger.info("Login concluído. id=%s", usuario.pk)
+        usuario.last_login = timezone.now()
+        usuario.save(update_fields=["last_login"])
         return resposta_ok("Login realizado com sucesso.", tokens_para(usuario))

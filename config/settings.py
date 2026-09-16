@@ -132,6 +132,9 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
+# Janela do PasswordResetTokenGenerator (padrão Django: 3 dias).
+PASSWORD_RESET_TIMEOUT = 60 * 60
+
 LANGUAGE_CODE = os.environ.get("DJANGO_LANGUAGE_CODE", "pt-br")
 TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "America/Sao_Paulo")
 USE_I18N = True
@@ -167,7 +170,16 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_FILTER_BACKENDS": ("django_filters.rest_framework.DjangoFilterBackend",),
     "EXCEPTION_HANDLER": "apps.comum.helpers.excecoes.tratar_excecao",
+    "DEFAULT_THROTTLE_RATES": {
+        "recuperacao": "5/hour",
+        "recuperacao_confirmar": "20/hour",
+    },
 }
+if _rodando_teste:
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
+        "recuperacao": "1000/min",
+        "recuperacao_confirmar": "1000/min",
+    }
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),

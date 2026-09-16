@@ -26,7 +26,7 @@ class TesteRecuperacao(TestCase):
         self.assertIn("mensagem", resposta.data)
         self.assertEqual(len(mail.outbox), 1)
         mensagem = mail.outbox[0]
-        link = f"{settings.FRONTEND_URL}/recuperar/nova?token="
+        link = f"{settings.FRONTEND_URL}/recuperar/nova#token="
         self.assertIn(link, mensagem.body)
         html = mensagem.alternatives[0][0]
         self.assertIn(f'href="{link}', html)
@@ -67,6 +67,32 @@ class TesteRecuperacao(TestCase):
         )
         self.assertEqual(falha.status_code, 400)
         self.assertEqual(falha.data["mensagem"], "Token inválido ou expirado.")
+
+    def test_novo_pedido_invalida_token_anterior(self):
+        usuario = Usuario.objects.get(email="ana@exemplo.com")
+        antigo = montar_token(usuario)
+        self.cliente.post(
+            "/api/v1/auth/recuperacao/",
+            {"email": "ana@exemplo.com"},
+            format="json",
+        )
+        falha = self.cliente.post(
+            "/api/v1/auth/recuperacao/confirmar/",
+            {"token": antigo, "nova_senha": "outra-senha-9"},
+            format="json",
+        )
+        self.assertEqual(falha.status_code, 400)
+
+    def test_confirmar_rejeita_senha_fraca(self):
+        usuario = Usuario.objects.get(email="ana@exemplo.com")
+        token = montar_token(usuario)
+        resposta = self.cliente.post(
+            "/api/v1/auth/recuperacao/confirmar/",
+            {"token": token, "nova_senha": "12345678"},
+            format="json",
+        )
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("mensagem", resposta.data)
 
     def test_normalizar_token_remove_artefato_quoted_printable(self):
         token = (

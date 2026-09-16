@@ -179,48 +179,42 @@ Verificação de e-mail, 2FA, login social (`docs/plans/PLAN-autenticacao-jwt.md
 
 1. Em `/entrar`, clica em “Esqueci a senha”.
 2. Em `/recuperar`, informa o e-mail e solicita.
-3. Se **não** houver conta: 404 com `mensagem` “Não encontramos uma conta vinculada a este e-mail.” — a tela mostra isso. Nenhum e-mail é enviado.
-4. Se houver conta: 200 com `mensagem` e a API envia um e-mail com o link `{FRONTEND_URL}/recuperar/nova?token=...`.
-5. O usuário abre o link → tela `/recuperar/nova` (token já na query). Informa a nova senha.
-6. Front chama `POST /auth/recuperacao/confirmar/` com `token` e `nova_senha`.
-7. 200 → `/entrar` para entrar com a senha nova. Tokens antigos vão à blacklist.
+3. Se **não** houver conta: 404 com `mensagem` “Não encontramos uma conta vinculada a este e-mail.”
+4. Se houver conta: 200 e e-mail com `{FRONTEND_URL}/recuperar/nova#token=...` (pedido novo invalida o link anterior).
+5. Angular lê o token (hash ou query), tira da barra (`replaceUrl`) e guarda só em memória.
+6. `POST /auth/recuperacao/confirmar/` com `token` e `nova_senha`.
+7. 200 → `/entrar`. JWT refresh na blacklist. Token de reset cai porque a senha mudou.
 
 ### Telas
 
 | Rota | O que mostra | Ações |
 |---|---|---|
 | `/recuperar` | Campo e-mail; link para `/entrar` | Solicitar |
-| `/recuperar/nova` | Nova senha (token da query) | Confirmar |
+| `/recuperar/nova` | Nova senha (token já fora da URL) | Confirmar |
 
 ### Endpoints
 
 | Método | Rota | Auth | Status |
 |---|---|---|---|
-| `POST` | `/auth/recuperacao/` | não | 200, 400, 404, 503 |
-| `POST` | `/auth/recuperacao/confirmar/` | não | 200, 400 |
+| `POST` | `/auth/recuperacao/` | não | 200, 400, 404, 429, 503 |
+| `POST` | `/auth/recuperacao/confirmar/` | não | 200, 400, 429 |
 
 ### Campos
 
 **Solicitar — body:** `email`.
 
-**Solicitar — 200:** `mensagem` (link enviado).
-
-**Solicitar — 404:** `{"mensagem": "Não encontramos uma conta vinculada a este e-mail."}`
+**Solicitar — 200:** `mensagem`. **404:** conta inexistente. **429:** throttle.
 
 **Confirmar — body**
 
 | Campo | Tipo | Notas |
 |---|---|---|
-| `token` | string | o da query do e-mail (`uid.token`); o Angular lê `queryParamMap`, não o MIME cru do terminal |
+| `token` | string | do hash `#token=` (ou query antiga); o front não deixa na URL |
+| `nova_senha` | string | write-only; validadores Django + mínimo 8 |
 
-O e-mail vai em HTML (link clicável). Com `EMAIL_BACKEND=console`, o terminal imprime quoted-printable (`token=3D` e `=` no fim da linha) — isso **não** é o token. Clique no link do cliente de e-mail, ou use SMTP.
-| `nova_senha` | string | write-only; mínimo 8 |
+**Confirmar — 200:** `mensagem`. **400:** token inválido/expirado (1 h) ou senha fraca.
 
-**Confirmar — 200:** `mensagem`. **400:** `{"mensagem": "Token inválido ou expirado."}` (ou `mensagem` + `erros` de campo).
-
-### Fora desta jornada
-
-Não logar o usuário automaticamente após a troca.
+Auditoria do fluxo: `docs/auditoria_recuperacao_senha.md`.
 
 ---
 
