@@ -142,8 +142,12 @@ Todo método exposto com `@extend_schema` (`request`, `responses`, `OpenApiParam
 
 ### 2.6 Persistência
 
-- Validação: `return Response(serializer.errors, status=400)`.
-- 404: `{"detail": "..."}`.
+Toda resposta JSON inclui `mensagem` para o cliente. Import: `from apps.comum.helpers.resposta import resposta_ok, resposta_erro`.
+
+- Validação: `return resposta_erro("Dados inválidos.", 400, serializer.errors)`.
+- Sucesso: `return resposta_ok("...", dados)` — sempre JSON com `mensagem`. Não usar 204.
+- 404 / 401: `{"mensagem": "..."}` (`resposta_erro`).
+- Exceções do DRF (não autenticado, etc.): `apps.comum.helpers.excecoes.tratar_excecao` troca `detail` por `mensagem`.
 - Mais de um write: `transaction.atomic()`.
 - **Create:** `serializer.save(usuario=request.user, criado_por=request.user)`. Não setar `atualizado_por` / `atualizado_em`.
 - **Update:** `serializer.save(atualizado_por=request.user)`.

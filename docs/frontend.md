@@ -112,5 +112,5 @@ pt-BR em template, classes, rotas, testes (`despesa-lista.spec.ts`), mensagens. 
 ## Auth e HTTP
 
 - `Authorization: Bearer <access>` via interceptor.
-- 401 → renovar ou ir para `/entrar`. Nunca `usuario_id` no JSON.
+- 401 → renovar ou ir para `/entrar`. Corpo de erro: `mensagem` (não `detail`). Nunca `usuario_id` no JSON.
 - Base URL: env `apiUrl` (local `http://localhost:8000/api/v1`, produção URL da API, não da Vercel).

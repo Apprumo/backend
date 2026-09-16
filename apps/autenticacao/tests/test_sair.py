@@ -12,10 +12,11 @@ class TesteSair(TestCase):
         )
         self.refresh = cadastro.data["refresh"]
 
-    def test_sair_204(self):
+    def test_sair_200_com_mensagem(self):
         resposta = self.cliente.post(
             "/api/v1/auth/sair/",
             {"refresh": self.refresh},
             format="json",
         )
-        self.assertEqual(resposta.status_code, 204)
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn("mensagem", resposta.data)

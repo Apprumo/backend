@@ -22,6 +22,7 @@ class TesteCadastro(TestCase):
         self.assertEqual(resposta.status_code, 201)
         self.assertEqual(resposta.data["email"], "ana@exemplo.com")
         self.assertEqual(resposta.data["nome"], "Ana Silva")
+        self.assertIn("mensagem", resposta.data)
         self.assertNotIn("senha", resposta.data)
         self.assertNotIn("password", resposta.data)
         self.assertIn("access", resposta.data)
@@ -57,3 +58,5 @@ class TesteCadastro(TestCase):
         )
         resposta = self.cliente.post("/api/v1/auth/cadastro/", payload, format="json")
         self.assertEqual(resposta.status_code, 400)
+        self.assertIn("mensagem", resposta.data)
+        self.assertIn("erros", resposta.data)

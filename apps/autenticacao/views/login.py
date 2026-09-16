@@ -5,13 +5,14 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.autenticacao.helpers.tokens import tokens_para
 from apps.autenticacao.models import Usuario
 from apps.autenticacao.serializers.login import LoginSerializer
+from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
 from apps.autenticacao.serializers.tokens import TokensSerializer
+from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 
 logger = logging.getLogger(__name__)
 
@@ -23,23 +24,31 @@ class LoginViewSet(viewsets.ViewSet, generics.GenericAPIView):
 
     @extend_schema(
         request=LoginSerializer,
-        responses={200: TokensSerializer, 400: None, 401: None},
+        responses={
+            200: TokensSerializer,
+            400: MensagemErroSerializer,
+            401: MensagemErroSerializer,
+        },
     )
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
             logger.warning("Login inválido. errors=%s", serializer.errors)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            return resposta_erro(
+                "Dados inválidos.",
+                status.HTTP_400_BAD_REQUEST,
+                serializer.errors,
+            )
 
         email = serializer.validated_data["email"]
         senha = serializer.validated_data["senha"]
         usuario = Usuario.objects.filter(email__iexact=email).first()
         if usuario is None or not check_password(senha, usuario.password):
             logger.warning("Login recusado. email=%s", email)
-            return Response(
-                {"detail": "E-mail ou senha inválidos."},
-                status=status.HTTP_401_UNAUTHORIZED,
+            return resposta_erro(
+                "E-mail ou senha inválidos.",
+                status.HTTP_401_UNAUTHORIZED,
             )
 
         logger.info("Login concluído. id=%s", usuario.pk)
-        return Response(tokens_para(usuario), status=status.HTTP_200_OK)
+        return resposta_ok("Login realizado com sucesso.", tokens_para(usuario))

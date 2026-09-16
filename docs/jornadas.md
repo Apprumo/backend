@@ -6,7 +6,7 @@ Ordem de entrega: `docs/roadmap.md`. Regras: `docs/regras_negocio.md`. Contrato 
 
 O front **não inventa** endpoint, campo ou cálculo. Se a jornada marca contrato como incompleto, a tela só entra depois do PLAN fechar `docs/api_rest.md`.
 
-Prefixo da API: `/api/v1/`. Dinheiro na API: string decimal (`"10.50"`). O Angular só formata BRL para exibir. Nunca enviar `usuario` / `usuario_id` / `user_id` no body.
+Prefixo da API: `/api/v1/`. Toda resposta JSON traz `mensagem` além do status (sucesso 200/201; validação 400 com `erros`; demais erros só `mensagem`). Dinheiro na API: string decimal (`"10.50"`). O Angular só formata BRL para exibir. Nunca enviar `usuario` / `usuario_id` / `user_id` no body.
 
 ---
 
@@ -112,22 +112,13 @@ App backend: `apps/autenticacao/`. Pasta Angular: `funcionalidades/autenticacao/
 | `email` | e-mail | sim | único; identificador de login |
 | `senha` | string | sim | write-only; mínimo 8 caracteres |
 
-**Resposta 201**
-
-| Campo | Tipo | Notas |
-|---|---|---|
-| `id` | UUID | |
-| `nome` | string | |
-| `email` | e-mail | |
-| `criado_em` | datetime | |
-| `access` | string | JWT; não exibir na tela |
-| `refresh` | string | JWT; não exibir na tela |
+**Resposta 201:** `mensagem`, `id`, `nome`, `email`, `criado_em`, `access`, `refresh`.
 
 `senha` **nunca** volta no JSON. Body com `usuario_id` / `id` é ignorado.
 
 ### Estados
 
-- Validação 400: erros por campo (e-mail duplicado, senha curta).
+- Validação 400: `mensagem` + `erros` por campo (e-mail duplicado, senha curta).
 - Loading no botão; não reenviar enquanto pendente.
 
 ### Fora desta jornada
@@ -167,9 +158,9 @@ Verificação de e-mail, 2FA, login social (`docs/plans/PLAN-autenticacao-jwt.md
 
 **Body:** `email`, `senha`.
 
-**Resposta 200:** `access`, `refresh`.
+**Resposta 200:** `mensagem`, `access`, `refresh`.
 
-**401:** `{"detail": "E-mail ou senha inválidos."}`
+**401:** `{"mensagem": "E-mail ou senha inválidos."}`
 
 ### Estados
 
@@ -186,43 +177,50 @@ Verificação de e-mail, 2FA, login social (`docs/plans/PLAN-autenticacao-jwt.md
 
 ### Fluxo
 
-1. Em `/recuperar`, informa o e-mail.
-2. API responde **204 sempre** (não dizer se o e-mail existe).
-3. Tela: “Se o e-mail existir, você receberá as instruções.”
-4. Quem tem conta recebe o token (hoje o e-mail traz o token em texto; a tela Angular deve aceitar `token` na query quando o link apontar para o front).
-5. Em `/recuperar/nova`, informa `nova_senha` + `token`.
-6. 204 → `/entrar` para entrar com a senha nova. Tokens antigos vão à blacklist.
+1. Em `/entrar`, clica em “Esqueci a senha”.
+2. Em `/recuperar`, informa o e-mail e solicita.
+3. Se **não** houver conta: 404 com `mensagem` “Não encontramos uma conta vinculada a este e-mail.” — a tela mostra isso. Nenhum e-mail é enviado.
+4. Se houver conta: 200 com `mensagem` e a API envia um e-mail com o link `{FRONTEND_URL}/recuperar/nova?token=...`.
+5. O usuário abre o link → tela `/recuperar/nova` (token já na query). Informa a nova senha.
+6. Front chama `POST /auth/recuperacao/confirmar/` com `token` e `nova_senha`.
+7. 200 → `/entrar` para entrar com a senha nova. Tokens antigos vão à blacklist.
 
 ### Telas
 
 | Rota | O que mostra | Ações |
 |---|---|---|
 | `/recuperar` | Campo e-mail; link para `/entrar` | Solicitar |
-| `/recuperar/nova` | Nova senha (e token, se não veio na URL) | Confirmar |
+| `/recuperar/nova` | Nova senha (token da query) | Confirmar |
 
 ### Endpoints
 
 | Método | Rota | Auth | Status |
 |---|---|---|---|
-| `POST` | `/auth/recuperacao/` | não | 204, 400 |
-| `POST` | `/auth/recuperacao/confirmar/` | não | 204, 400 |
+| `POST` | `/auth/recuperacao/` | não | 200, 400, 404, 503 |
+| `POST` | `/auth/recuperacao/confirmar/` | não | 200, 400 |
 
 ### Campos
 
 **Solicitar — body:** `email`.
 
+**Solicitar — 200:** `mensagem` (link enviado).
+
+**Solicitar — 404:** `{"mensagem": "Não encontramos uma conta vinculada a este e-mail."}`
+
 **Confirmar — body**
 
 | Campo | Tipo | Notas |
 |---|---|---|
-| `token` | string | composto `uid.token` gerado pelo backend |
+| `token` | string | o da query do e-mail (`uid.token`); o Angular lê `queryParamMap`, não o MIME cru do terminal |
+
+O e-mail vai em HTML (link clicável). Com `EMAIL_BACKEND=console`, o terminal imprime quoted-printable (`token=3D` e `=` no fim da linha) — isso **não** é o token. Clique no link do cliente de e-mail, ou use SMTP.
 | `nova_senha` | string | write-only; mínimo 8 |
 
-**400 em confirmar:** `{"detail": "Token inválido ou expirado."}` (ou erros de campo).
+**Confirmar — 200:** `mensagem`. **400:** `{"mensagem": "Token inválido ou expirado."}` (ou `mensagem` + `erros` de campo).
 
 ### Fora desta jornada
 
-Não mostrar “e-mail não cadastrado”. Não logar o usuário automaticamente após a troca.
+Não logar o usuário automaticamente após a troca.
 
 ---
 
@@ -238,17 +236,17 @@ Não é uma tela própria. Vive no interceptor e no botão Sair do layout.
 
 | Método | Rota | Body | Resposta |
 |---|---|---|---|
-| `POST` | `/auth/refresh/` | `refresh` | 200: `access` e `refresh` (rotação; o anterior vai à blacklist) |
+| `POST` | `/auth/refresh/` | `refresh` | 200: `mensagem`, `access` e `refresh` (rotação; o anterior vai à blacklist) |
 
-401 `{"detail": "Refresh inválido ou expirado."}` (ou `"Refresh inválido."`) → limpar storage → `/entrar`.
+401 `{"mensagem": "Refresh inválido ou expirado."}` (ou `"Refresh inválido."`) → limpar storage → `/entrar`.
 
 ### Sair
 
 | Método | Rota | Body | Resposta |
 |---|---|---|---|
-| `POST` | `/auth/sair/` | `refresh` | 204 |
+| `POST` | `/auth/sair/` | `refresh` | 200: `mensagem` |
 
-401: `{"detail": "Refresh inválido ou expirado."}` — no cliente, ainda assim limpar tokens e ir para `/entrar`.
+401: `{"mensagem": "Refresh inválido ou expirado."}` — no cliente, ainda assim limpar tokens e ir para `/entrar`.
 
 ---
 
@@ -269,18 +267,11 @@ Não é uma tela própria. Vive no interceptor e no botão Sair do layout.
 | Método | Rota | Auth | Status |
 |---|---|---|---|
 | `GET` | `/auth/usuario/` | Bearer | 200, 401 |
-| `POST` | `/auth/usuario/excluir/` | Bearer | 204, 401 |
+| `POST` | `/auth/usuario/excluir/` | Bearer | 200, 401 |
 
-**Resposta GET**
+**Resposta GET:** `mensagem`, `id`, `nome`, `email`, `criado_em`.
 
-| Campo | Tipo |
-|---|---|
-| `id` | UUID |
-| `nome` | string |
-| `email` | e-mail |
-| `criado_em` | datetime |
-
-**Excluir:** sem body. 204. Linha permanece no banco (`excluido=True`). JWT na blacklist. Front → `/entrar`. Não há `DELETE` físico.
+**Excluir:** sem body. 200 com `mensagem`. Linha permanece no banco (`excluido=True`). JWT na blacklist. Front → `/entrar`. Não há `DELETE` físico.
 
 Não há endpoint de editar nome/e-mail nesta fase.
 

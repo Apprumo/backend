@@ -52,11 +52,20 @@ Se a senha do papel não for `apprumo`, troque só no `.env`. Ajuste também `DJ
 
 Erro `password authentication failed for user "apprumo"`: o servidor está no ar, mas o papel/senha não batem. Refaça o passo 2 ou alinhe a URL.
 
+## Ambiente
+
+Não há `DJANGO_ENV`. O que existe:
+
+- `DJANGO_DEBUG=true` — local / desenvolvimento
+- `DJANGO_DEBUG=false` — produção
+
+O e-mail **não** segue o DEBUG. Segue `EMAIL_BACKEND`.
+
 ## E-mail
 
-Padrão no `.env.example`: console — o texto sai no terminal do `make run`.
+Padrão no `.env.example`: `console` — o texto sai no **terminal** do `make run`, não na caixa de entrada. Esse dump é MIME quoted-printable (`=3D`); não copie o token dali.
 
-SMTP (Gmail etc.): no `.env`, use `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` e preencha `EMAIL_HOST_*`. Não commitar senha.
+SMTP (Gmail etc.): no `.env`, use `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` e preencha `EMAIL_HOST_*`. Com Gmail, `DEFAULT_FROM_EMAIL` deve ser o mesmo endereço autenticado. Reinicie o Django depois de alterar o `.env`. Não commitar senha.
 
 O `.env` que você já tem **não** é sobrescrito por `make env`. Copie as chaves novas do `.env.example` à mão.
 

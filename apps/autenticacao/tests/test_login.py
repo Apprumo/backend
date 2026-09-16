@@ -19,12 +19,14 @@ class TesteLogin(TestCase):
         )
         self.assertEqual(ok.status_code, 200)
         self.assertIn("access", ok.data)
+        self.assertIn("mensagem", ok.data)
         falha = self.cliente.post(
             "/api/v1/auth/login/",
             {"email": "ana@exemplo.com", "senha": "errada-errada"},
             format="json",
         )
         self.assertEqual(falha.status_code, 401)
+        self.assertEqual(falha.data["mensagem"], "E-mail ou senha inválidos.")
 
     def test_usuario_excluido_nao_autentica(self):
         cadastro = self.cliente.post(
@@ -41,3 +43,4 @@ class TesteLogin(TestCase):
             format="json",
         )
         self.assertEqual(login.status_code, 401)
+        self.assertIn("mensagem", login.data)

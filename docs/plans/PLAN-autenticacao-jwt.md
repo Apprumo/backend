@@ -25,20 +25,22 @@ Modelo customizado `Usuario` (`AUTH_USER_MODEL`), UUID, `email` como identificad
 
 | Método | Rota | Auth | Body | Resposta |
 |---|---|---|---|---|
-| POST | `/auth/cadastro/` | não | `nome`, `email`, `senha` | 201: `id`, `nome`, `email`, `access`, `refresh` |
-| POST | `/auth/login/` | não | `email`, `senha` | 200: `access`, `refresh` |
-| POST | `/auth/refresh/` | não | `refresh` | 200: `access` (e `refresh` se rotação) |
-| POST | `/auth/sair/` | não | `refresh` | 204; token na blacklist |
-| GET | `/auth/usuario/` | Bearer | — | 200: `id`, `nome`, `email`, `criado_em` |
-| POST | `/auth/recuperacao/` | não | `email` | 204 sempre (não revelar se o e-mail existe) |
-| POST | `/auth/recuperacao/confirmar/` | não | `token`, `nova_senha` | 204 ou 400 |
-| POST | `/auth/usuario/excluir/` | Bearer | — | 204; exclusão lógica (`excluido_em`); JWT na blacklist |
+| POST | `/auth/cadastro/` | não | `nome`, `email`, `senha` | 201: `mensagem` + `id`, `nome`, `email`, `criado_em`, `access`, `refresh` |
+| POST | `/auth/login/` | não | `email`, `senha` | 200: `mensagem`, `access`, `refresh` |
+| POST | `/auth/refresh/` | não | `refresh` | 200: `mensagem`, `access` e `refresh` (rotação) |
+| POST | `/auth/sair/` | não | `refresh` | 200: `mensagem`; token na blacklist |
+| GET | `/auth/usuario/` | Bearer | — | 200: `mensagem`, `id`, `nome`, `email`, `criado_em` |
+| POST | `/auth/recuperacao/` | não | `email` | 200 + e-mail com link do front; 404 se o e-mail não existir |
+| POST | `/auth/recuperacao/confirmar/` | não | `token`, `nova_senha` | 200: `mensagem` ou 400 |
+| POST | `/auth/usuario/excluir/` | Bearer | — | 200: `mensagem`; exclusão lógica; JWT na blacklist |
+
+Toda resposta JSON tem `mensagem`. Sem 204.
 
 Não há `DELETE` físico. Login de usuário com `excluido_em` preenchido → 401.
 
 Chaves `access` e `refresh` ficam em inglês (Simple JWT / JWT). Demais campos e mensagens de erro em pt-BR. Senha e tokens **não** vão para `dados_antes` / `dados_depois` da auditoria.
 
-E-mail de recuperação: console em desenvolvimento. Produção: `EMAIL_*` via env depois.
+E-mail de recuperação: link `{FRONTEND_URL}/recuperar/nova?token=...`. Destino do envio: `EMAIL_BACKEND` (console no terminal; smtp na caixa). Produção: `DJANGO_DEBUG=false` e SMTP.
 
 ## Fora de escopo
 
@@ -90,7 +92,7 @@ Tasks (testes primeiro):
 
 Tasks (testes primeiro):
 
-- [ ] teste: `POST /auth/recuperacao/` 204 para e-mail existente e inexistente
+- [ ] teste: `POST /auth/recuperacao/` 200 + e-mail com link do front; 404 se o e-mail não existir
 - [ ] teste: confirmar com token válido troca a senha; token inválido 400; auditoria sem senha
 - [ ] envio de e-mail (console) com token; confirmar
 
@@ -104,7 +106,7 @@ Tasks (testes primeiro):
 - Cadastro com `nome`, `email`, `senha`; JWT no cadastro e no login
 - Refresh e logout com blacklist
 - `GET /auth/usuario/` autenticado, sem `usuario_id` no query/body
-- Recuperação não vaza existência de e-mail
+- Recuperação: 404 se o e-mail não existir; 200 envia link do front
 - Nenhum `DELETE` SQL de `Usuario`; exclusão lógica + auditoria de cadastro, login, falha, sair, refresh, recuperação e exclusão
 - Mensagens e código em pt-BR
 - Nenhum cálculo financeiro

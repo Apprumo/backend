@@ -1,12 +1,12 @@
 import logging
 
+from django.conf import settings
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.autenticacao.helpers.tokens import invalidar_tokens
@@ -14,12 +14,15 @@ from apps.autenticacao.models import Usuario
 from apps.autenticacao.serializers.confirmacao_recuperacao import (
     ConfirmacaoRecuperacaoSerializer,
 )
+from apps.autenticacao.serializers.mensagem import MensagemSerializer
+from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
 from apps.autenticacao.serializers.recuperacao import RecuperacaoSerializer
 from apps.autenticacao.services.recuperacao import (
     decodificar_token,
     enviar_email_recuperacao,
     montar_token,
 )
+from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 
 logger = logging.getLogger(__name__)
 
@@ -31,27 +34,61 @@ class RecuperacaoViewSet(viewsets.ViewSet, generics.GenericAPIView):
 
     @extend_schema(
         request=RecuperacaoSerializer,
-        responses={204: None, 400: None},
+        responses={
+            200: MensagemSerializer,
+            400: MensagemErroSerializer,
+            404: MensagemErroSerializer,
+            503: MensagemErroSerializer,
+        },
     )
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
             logger.warning("Recuperação inválida. errors=%s", serializer.errors)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            return resposta_erro(
+                "Dados inválidos.",
+                status.HTTP_400_BAD_REQUEST,
+                serializer.errors,
+            )
 
         email = serializer.validated_data["email"]
         usuario = Usuario.objects.filter(email__iexact=email).first()
-        if usuario is not None:
-            token = montar_token(usuario)
-            enviar_email_recuperacao(usuario, token)
-            logger.info("Recuperação solicitada. id=%s", usuario.pk)
-        else:
+        if usuario is None:
             logger.info("Recuperação solicitada para e-mail inexistente.")
-        return Response(status=status.HTTP_204_NO_CONTENT)
+            return resposta_erro(
+                "Não encontramos uma conta vinculada a este e-mail.",
+                status.HTTP_404_NOT_FOUND,
+            )
+
+        token = montar_token(usuario)
+        backend = settings.MAILERS["default"]["BACKEND"]
+        try:
+            enviar_email_recuperacao(usuario, token)
+        except Exception:
+            logger.exception(
+                "Falha ao enviar e-mail de recuperação. id=%s backend=%s",
+                usuario.pk,
+                backend,
+            )
+            return resposta_erro(
+                "Não foi possível enviar o e-mail. Tente de novo.",
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        logger.info(
+            "E-mail de recuperação enviado. id=%s backend=%s",
+            usuario.pk,
+            backend,
+        )
+        return resposta_ok(
+            "Enviamos um link para redefinição de senha no e-mail informado."
+        )
 
     @extend_schema(
         request=ConfirmacaoRecuperacaoSerializer,
-        responses={204: None, 400: None},
+        responses={
+            200: MensagemSerializer,
+            400: MensagemErroSerializer,
+        },
     )
     @action(detail=False, methods=["post"], url_path="confirmar")
     def confirmar(self, request):
@@ -61,14 +98,18 @@ class RecuperacaoViewSet(viewsets.ViewSet, generics.GenericAPIView):
                 "Confirmação de recuperação inválida. errors=%s",
                 serializer.errors,
             )
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            return resposta_erro(
+                "Dados inválidos.",
+                status.HTTP_400_BAD_REQUEST,
+                serializer.errors,
+            )
 
         usuario, _ = decodificar_token(serializer.validated_data["token"])
         if usuario is None:
             logger.warning("Token de recuperação inválido ou expirado.")
-            return Response(
-                {"detail": "Token inválido ou expirado."},
-                status=status.HTTP_400_BAD_REQUEST,
+            return resposta_erro(
+                "Token inválido ou expirado.",
+                status.HTTP_400_BAD_REQUEST,
             )
 
         with transaction.atomic():
@@ -76,4 +117,4 @@ class RecuperacaoViewSet(viewsets.ViewSet, generics.GenericAPIView):
             usuario.save(update_fields=["password"])
             invalidar_tokens(usuario)
         logger.info("Senha redefinida. id=%s", usuario.pk)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return resposta_ok("Senha redefinida com sucesso.")

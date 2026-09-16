@@ -31,6 +31,7 @@ def _url_banco():
     nome = os.environ.get("DB_NAME", "apprumo")
     return f"postgres://{usuario}:{senha}@{host}:{porta}/{nome}"
 
+
 _rodando_teste = "pytest" in sys.modules or any("pytest" in arg for arg in sys.argv)
 
 SECRET_KEY = os.environ.get(
@@ -111,8 +112,7 @@ AUTH_USER_MODEL = "autenticacao.Usuario"
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": (
-            "django.contrib.auth.password_validation."
-            "UserAttributeSimilarityValidator"
+            "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"
         ),
     },
     {
@@ -163,11 +163,10 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
-    "DEFAULT_PERMISSION_CLASSES": (
-        "rest_framework.permissions.IsAuthenticated",
-    ),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_FILTER_BACKENDS": ("django_filters.rest_framework.DjangoFilterBackend",),
+    "EXCEPTION_HANDLER": "apps.comum.helpers.excecoes.tratar_excecao",
 }
 
 SIMPLE_JWT = {

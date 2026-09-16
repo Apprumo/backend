@@ -20,9 +20,11 @@ class TesteRefresh(TestCase):
         )
         self.assertEqual(ok.status_code, 200)
         self.assertIn("access", ok.data)
+        self.assertIn("mensagem", ok.data)
         antigo = self.cliente.post(
             "/api/v1/auth/refresh/",
             {"refresh": self.refresh},
             format="json",
         )
         self.assertEqual(antigo.status_code, 401)
+        self.assertIn("mensagem", antigo.data)

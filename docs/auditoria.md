@@ -16,7 +16,7 @@ Exclusão visível ao usuário = **exclusão lógica**:
 
 Exceções **não** existem para despesa, renda, cartão, investimento, usuário, etc.
 
-`DELETE` HTTP, se existir, só dispara exclusão lógica e responde como sucesso (ex.: 204). Não remove o recurso do banco.
+`DELETE` HTTP, se existir, só dispara exclusão lógica e responde como sucesso (200 com `mensagem`). Não remove o recurso do banco.
 
 ## Trilha na entidade
 

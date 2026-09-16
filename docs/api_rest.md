@@ -6,6 +6,8 @@ Views e serializers novos seguem `docs/padrao_crud.md` (arquivo por recurso, Vie
 
 `DELETE` HTTP, quando existir, é **exclusão lógica** (`docs/auditoria.md`). O registro permanece no banco.
 
+Toda resposta JSON inclui `mensagem` (texto para o cliente). Sucesso **não** usa 204 — 200/201 com corpo. Erro de validação: `mensagem` + `erros` (por campo). Demais erros: só `mensagem`.
+
 ## Base URL
 
 `/api/v1/`
@@ -16,14 +18,14 @@ Views e serializers novos seguem `docs/padrao_crud.md` (arquivo por recurso, Vie
 
 ### Autenticação
 
-- `POST /auth/cadastro/` — body: `nome`, `email`, `senha` → 201 com `id`, `nome`, `email`, `access`, `refresh`
-- `POST /auth/login/` — body: `email`, `senha` → 200 com `access`, `refresh`
-- `POST /auth/refresh/` — body: `refresh` → 200 com `access` e `refresh` (rotação; o anterior vai à blacklist)
-- `POST /auth/sair/` — body: `refresh` → 204
-- `GET /auth/usuario/` — Bearer → 200 com `id`, `nome`, `email`, `criado_em`
-- `POST /auth/usuario/excluir/` — Bearer → 204 (exclusão lógica)
-- `POST /auth/recuperacao/` — body: `email` → 204 sempre
-- `POST /auth/recuperacao/confirmar/` — body: `token`, `nova_senha` → 204 ou 400
+- `POST /auth/cadastro/` — body: `nome`, `email`, `senha` → 201 com `mensagem`, `id`, `nome`, `email`, `criado_em`, `access`, `refresh`
+- `POST /auth/login/` — body: `email`, `senha` → 200 com `mensagem`, `access`, `refresh`
+- `POST /auth/refresh/` — body: `refresh` → 200 com `mensagem`, `access` e `refresh` (rotação; o anterior vai à blacklist)
+- `POST /auth/sair/` — body: `refresh` → 200 com `mensagem`
+- `GET /auth/usuario/` — Bearer → 200 com `mensagem`, `id`, `nome`, `email`, `criado_em`
+- `POST /auth/usuario/excluir/` — Bearer → 200 com `mensagem` (exclusão lógica)
+- `POST /auth/recuperacao/` — body: `email` → 200 com `mensagem` e envio do link `{FRONTEND_URL}/recuperar/nova?token=...`; 404 se não houver conta com aquele e-mail
+- `POST /auth/recuperacao/confirmar/` — body: `token`, `nova_senha` → 200 com `mensagem` ou 400
 
 `usuario` / `usuario_id` nunca são aceitos no body. Senha não retorna no JSON.
 

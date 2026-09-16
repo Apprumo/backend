@@ -1,7 +1,10 @@
+from urllib.parse import quote, unquote
+
 from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.utils.encoding import force_bytes, force_str
+from django.utils.html import escape
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
 gerador_token = PasswordResetTokenGenerator()
@@ -13,7 +16,17 @@ def montar_token(usuario):
     return f"{uid}.{token}"
 
 
+def normalizar_token(token_composto):
+    token = unquote((token_composto or "").strip())
+    token = "".join(token.split())
+    token = token.replace("=", "")
+    if token.startswith("3D") and "." in token[2:]:
+        token = token[2:]
+    return token
+
+
 def decodificar_token(token_composto):
+    token_composto = normalizar_token(token_composto)
     try:
         uid, token = token_composto.split(".", 1)
         usuario_id = force_str(urlsafe_base64_decode(uid))
@@ -27,16 +40,31 @@ def decodificar_token(token_composto):
     return usuario, token
 
 
+def montar_link_redefinicao(token_composto):
+    token_url = quote(token_composto, safe=".-_")
+    return f"{settings.FRONTEND_URL}/recuperar/nova?token={token_url}"
+
+
 def enviar_email_recuperacao(usuario, token_composto):
-    app_url = getattr(settings, "APP_URL", "http://127.0.0.1:8000")
-    send_mail(
-        subject="Apprumo — recuperação de senha",
-        message=(
-            "Use este token em POST /api/v1/auth/recuperacao/confirmar/\n"
-            f"(API: {app_url})\n\n"
-            f"{token_composto}\n"
-        ),
-        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@localhost"),
-        recipient_list=[usuario.email],
-        fail_silently=False,
+    link = montar_link_redefinicao(token_composto)
+    nome = escape(usuario.nome)
+    texto = (
+        f"Olá, {usuario.nome}.\n\n"
+        "Para cadastrar uma nova senha no Apprumo, use o botão do e-mail "
+        "HTML ou abra o endereço abaixo em uma linha só:\n"
+        f"{link}\n\n"
+        "Se você não pediu isso, ignore este e-mail."
     )
+    html = (
+        f"<p>Olá, {nome}.</p>"
+        f'<p><a href="{escape(link)}">Cadastrar nova senha</a></p>'
+        "<p>Se você não pediu isso, ignore este e-mail.</p>"
+    )
+    mensagem = EmailMultiAlternatives(
+        subject="Apprumo — redefinição de senha",
+        body=texto,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[usuario.email],
+    )
+    mensagem.attach_alternative(html, "text/html")
+    mensagem.send()

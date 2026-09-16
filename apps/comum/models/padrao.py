@@ -51,8 +51,7 @@ class ModeloPadrao(models.Model):
         update_fields = kwargs.get("update_fields")
         if not criando:
             so_criacao = (
-                update_fields is not None
-                and set(update_fields) <= _CAMPOS_SO_CRIACAO
+                update_fields is not None and set(update_fields) <= _CAMPOS_SO_CRIACAO
             )
             if not so_criacao:
                 self.atualizado_em = timezone.now()
