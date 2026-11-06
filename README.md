@@ -4,7 +4,7 @@ Sistema de controle financeiro pessoal desenvolvido com Python, Django e Postgre
 
 O objetivo do projeto é centralizar o gerenciamento financeiro do usuário em uma única plataforma, permitindo controle de:
 
-- despesas,
+- despesas, 
 - rendas,
 - cartões de crédito,
 - parcelamentos,
