@@ -18,7 +18,7 @@ Valor que entra nos totais do mês, por despesa:
 - Despesas pagas = parte paga desse total (à vista conta como paga)
 - Despesas a pagar = total de despesas − despesas pagas
 - Guardado no mês = aportes confirmados nos objetivos − resgates do mês
-- Investido no mês = aportes em investimento marcados para tirar do saldo do mês
+- Investido no mês = aportes em investimento marcados para tirar do saldo − resgates da carteira, com data no mês (ativo excluído não conta; pode ser negativo)
 
 Serviço: `apps/financeiro/services/resumo_mes.py` (`GET /resumo-mes/`). Rendas do mês = extras do mês + fixas que começaram até o mês e não foram encerradas antes dele. Despesas do mês = variáveis com data no mês + fixas que começaram até o mês e não foram encerradas antes dele.
 
@@ -84,12 +84,18 @@ Serviços: `apps/objetivos/services/` (`calculos.py`, `movimentos.py`, `aportes.
 
 ## Carteira de investimentos (Fase 4)
 
-Não entra no saldo de caixa (só o aporte marcado para tirar do saldo do mês). Serviços em `apps/investimentos`.
+Não entra no saldo de caixa (só o aporte marcado para tirar do saldo do mês e o resgate). Serviços em `apps/investimentos/services/` (`carteira.py`, `operacoes.py`, `movimentos.py`). Tudo em 2 casas, `ROUND_HALF_UP`.
 
 - Resultado do ativo = valor atual − valor aplicado
-- Rentabilidade do ativo = resultado / valor aplicado (0 se aplicado = 0)
+- Rentabilidade do ativo = resultado / valor aplicado × 100 (0 se aplicado = 0)
+- Resgate: novo aplicado = aplicado × (atual − resgate) / atual; atualização de valor só muda o atual
+- Aporte que tira do saldo ≤ saldo atual do mês da `data`
 - Patrimônio investido = soma dos valores atuais dos ativos com status `ativo`
-- Rentabilidade da carteira = (total atual − total aplicado) / total aplicado (0 se aplicado = 0)
+- Rentabilidade da carteira = (total atual − total aplicado) / total aplicado × 100 (0 se aplicado = 0)
 - Distribuição % = valor atual do recorte (tipo, ativo ou instituição) / patrimônio investido; soma ajustada no último item para fechar 100%
 
 Patrimônio total (se a tela pedir, mesmo serviço ou `financeiro` orquestrando): saldo atual + valores guardados nos objetivos + patrimônio investido.
+
+## Painel inicial (J21)
+
+`GET /painel/` só junta números dos serviços donos (`apps/painel/services/painel.py`): resumo do mês, gastos por categoria, próximas a pagar, 6 meses (rendas, despesas e sobra = rendas − despesas de cada mês, terminando no mês pedido), objetivos, carteira e faturas do mês por cartão. Faturas do mês (quadrinho) = soma dos totais dessas faturas. Amigos fica `null` até a Fase 5.

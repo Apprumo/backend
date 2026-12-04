@@ -123,13 +123,25 @@ Parcela paga sozinha ou pela fatura do mês dela conta como paga. Despesa ou car
 
 Objetivo de outro usuário → 404 (ou 400 no body do plano e do simulador).
 
-### Investimentos (Fase 4 — fora do MVP)
+### Investimentos (J18–J20)
 
-- `GET /investimentos/`
-- `POST /investimentos/`
-- `GET /investimentos/demonstrativo/` — totais, rentabilidade e distribuição (somente leitura)
+- `GET /investimentos/?status=ativo|encerrado|todos` (padrão `ativo`) → `investimentos[]`: `id`, `nome`, `tipo` (`renda_fixa`, `acao`, `fii`, `tesouro`, `cripto`, `fundo`, `outro`), `instituicao`, `valor_aplicado`, `valor_atual`, `resultado`, `rentabilidade` (%), `quantidade`, `data_aplicacao_inicial`, `observacao`, `status` (`ativo`, `encerrado`), `criado_em`
+- `POST /investimentos/` — body: `nome`, `tipo`, `instituicao`, `valor_aplicado` (> 0), `valor_atual` (≥ 0), `quantidade`, `data_aplicacao_inicial` (não no futuro), `observacao`, `tira_do_saldo` (padrão `true`) → 201 com `historico`. Grava o aporte inicial (e uma atualização de valor se o atual for outro). Com `tira_do_saldo`, 400 em `erros.valor_aplicado` acima do saldo atual do mês da aplicação
+- `GET /investimentos/{id}/` — o ativo + `historico[]` (`id`, `tipo` `aporte`/`resgate`/`atualizacao_valor`, `valor`, `data`, `tira_do_saldo`)
+- `PATCH /investimentos/{id}/` — `nome`, `tipo`, `instituicao`, `quantidade`, `data_aplicacao_inicial`, `observacao`. `valor_aplicado`/`valor_atual` → 400 (use as movimentações)
+- `DELETE /investimentos/{id}/` — exclusão lógica, para cadastro errado: o ativo e o que ele tirou do saldo deixam de contar
+- `POST /investimentos/{id}/aportes/` — `valor`, `data`, `tira_do_saldo` (padrão `true`); 400 acima do saldo do mês quando tira do saldo
+- `POST /investimentos/{id}/resgates/` — `valor`, `data`; 400 acima do valor atual. O aplicado cai na mesma proporção; o valor volta ao saldo do mês
+- `POST /investimentos/{id}/atualizacoes/` — `valor_atual`, `data`; só a marcação, o saldo não muda
+- `POST /investimentos/{id}/encerrar/` — resgata o valor atual (hoje) e encerra; o histórico fica. Ativo encerrado → 400 em movimentações
+- `GET /investimentos/demonstrativo/` → `ativos[]` (só `ativo`), `totais` (`aplicado`, `atual`, `resultado`, `rentabilidade`), `distribuicao` com `tipo[]`, `ativo[]`, `instituicao[]` (`chave`, `nome`, `valor`, `percentual`; o último fecha 100%)
 
-Movimentações (aporte, resgate, atualização de valor) no recurso do ativo, em pt-BR. Sem `usuario` no payload. Regras em `docs/regras_negocio.md` §12.
+Ativo de outro usuário → 404. Sem `usuario` no payload. Regras em `docs/regras_negocio.md` §12.
+
+### Painel inicial (J21)
+
+- `GET /painel/?mes=AAAA-MM` (sem `mes`, o atual) → `mes`, `resumo` (`rendas`, `despesas`, `pagas`, `a_pagar`, `guardado`, `investido`, `saldo_atual`, `saldo_previsto`, `faturas`, `amigos` = `null` até a Fase 5), `categorias[]`, `proximas[]`, `seis_meses[]` (`mes`, `rendas`, `despesas`, `sobra`), `objetivos[]` (`id`, `nome`, `tipo`, `status`, `guardado`, `valor_alvo`, `progresso`), `carteira` (`totais`, `distribuicao`), `faturas[]` (`cartao`, `total`, `situacao`, `data_vencimento`), `amigos` (`null`). Valores como string decimal. 400 com mês inválido
+- O layout (quadros, ordem, tamanho, tipo, modelo, quadrinhos e gráfico da carteira) é a preferência `GET`/`PATCH /auth/usuario/painel/` (acima)
 
 Campos do payload em português (`valor`, `data_vencimento`, `usuario` nunca enviado pelo cliente — vem de `request.user`).
 
@@ -165,8 +177,3 @@ Rotas que as telas do protótipo precisam. Nada abaixo existe ainda; o front nã
 - `POST /importacoes/{id}/confirmar/` — body: linhas marcadas, com correções e compartilhamento → 201
 - `GET /importacoes/` — histórico
 
-### Painel inicial (J21)
-
-As preferências (`/auth/usuario/aparencia/` e `/auth/usuario/painel/`) já existem (acima). Falta:
-
-- `GET /painel/?mes=AAAA-MM` — números de todos os quadros do início (resumo, categorias, 6 meses, próximas, objetivos, carteira, faturas, amigos)

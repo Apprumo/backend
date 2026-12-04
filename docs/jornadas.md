@@ -45,10 +45,10 @@ Rotas com `/` (ex.: `/entrar`) são do **Angular**. Rotas com `/auth/` ou `/desp
 | J15 | Objetivo e aporte | Fase 3 | Pronto (API e telas) | `/objetivos`, `/objetivos/novo`, `/objetivos/:id` |
 | J16 | Reserva de emergência | Fase 3 | Pronto (API e telas) | `/objetivos/reserva` |
 | J17 | Simulador e guardar todo mês | Fase 3 | Pronto (API e telas) | `/objetivos` (abas) |
-| J18 | Cadastrar ativo | Fase 4 | Contrato parcial | `/investimentos`, `/investimentos/novo` |
-| J19 | Movimentar ativo | Fase 4 | Só domínio | `/investimentos/:id` |
-| J20 | Demonstrativo da carteira | Fase 4 | Contrato parcial | `/investimentos` |
-| J21 | Painel inicial personalizável | Fase 4 | Contrato parcial (preferência pronta; números do painel não) | `/inicio` |
+| J18 | Cadastrar ativo | Fase 4 | Pronto (API e telas) | `/investimentos`, `/investimentos/novo`, `/investimentos/:id/editar` |
+| J19 | Movimentar ativo | Fase 4 | Pronto (API e telas) | `/investimentos/:id` |
+| J20 | Demonstrativo da carteira | Fase 4 | Pronto (API e telas) | `/investimentos` |
+| J21 | Painel inicial personalizável | Fase 4 | Pronto (API e telas) | `/inicio` |
 | J22 | Personalizar aparência | Transversal | Pronto (API e telas) | `/conta/aparencia` |
 | J23 | Instalar o app (PC, Android, iPhone) | Transversal | Só frontend | (todas) |
 | J24 | Acesso rápido (biometria / senha do celular) | Transversal | Só domínio | `/entrar`, `/conta` |
@@ -98,7 +98,7 @@ Depois de J1 ou J2, o usuário entra no layout logado.
 
 **Header:** `nome` de `GET /auth/usuario/` (J5). Ação Sair dispara J4.
 
-**Home autenticada hoje:** `/inicio` mostra o resumo do mês de `GET /resumo-mes/` (J10). Painel personalizável (J21) ainda não.
+**Home autenticada hoje:** `/inicio` é o painel personalizável (J21): números de `GET /painel/?mes=` e layout da preferência do painel.
 
 **Entregue no código (MVP):** barra lateral com os módulos (computador) e gaveta pelo ☰ (celular); foto do perfil abre o painel de perfil (Aparência, Dados da conta, Sair); abas Início · Despesas · + · Cartões · Objetivos (Objetivos abre "em breve"; Cartões desde a Fase 2); a folha do + tem Nova despesa, Nova renda e Nova categoria (Importar extrato e Novo objetivo entram com as fases deles); boas-vindas no celular. Ainda não: sino de avisos, "‹ Voltar" nas telas de entrar e cadastro.
 
@@ -693,7 +693,7 @@ Cálculos só em `apps/investimentos`. Angular só exibe.
 
 ## J18 — Cadastrar ativo
 
-**Selo:** contrato parcial (`GET`/`POST /investimentos/` listados).
+**Selo:** pronto (API e telas). Contrato: `docs/api_rest.md` § Investimentos. Observação entrou no ativo. Na edição, aplicado e atual não mudam (só por movimentação).
 
 **Objetivo:** registrar um ativo da carteira (cadastro manual; sem corretora/Open Finance nesta fase).
 
@@ -728,7 +728,7 @@ Dividendos, preço médio automático, importação de nota, gráfico avançado 
 
 ## J19 — Movimentar ativo (aporte, resgate, atualização)
 
-**Selo:** só domínio.
+**Selo:** pronto (API e telas). Rotas: `POST /investimentos/{id}/aportes/`, `/resgates/`, `/atualizacoes/`, `/encerrar/`. Encerrar resgata o valor atual e mantém o histórico; excluir é só para cadastro errado.
 
 **Objetivo:** alterar posição ou marcação. `docs/api_rest.md` cita movimentações “no recurso do ativo, em pt-BR”, **sem** path fechado.
 
@@ -756,7 +756,7 @@ Não apagar histórico ao encerrar o ativo.
 
 ## J20 — Demonstrativo da carteira
 
-**Selo:** contrato parcial (rota existe; payload a detalhar no PLAN).
+**Selo:** pronto (API e telas). Payload em `docs/api_rest.md` § Investimentos; gráfico salvo em `grafico_carteira` da preferência do painel.
 
 **Objetivo:** ver totais, rentabilidade e distribuição **já calculados**.
 
@@ -787,7 +787,7 @@ Tabela de ativos: linha inteira clicável (hover), abre `/investimentos/:id`. No
 
 ## J21 — Painel inicial personalizável
 
-**Selo:** contrato parcial. Preferência pronta (`GET`/`PATCH /auth/usuario/painel/`); falta `GET /painel/?mes=` e a tela de personalizar. Regras: `docs/regras_negocio.md` §14.5.
+**Selo:** pronto (API e telas). `GET /painel/?mes=` (números) + preferência do painel (layout). Regras: `docs/regras_negocio.md` §14.5. Importar extrato e acertos com amigos aparecem na Fase 5.
 
 **Objetivo:** ver o mês num painel montado do jeito do usuário, sem misturar cifras.
 
@@ -805,13 +805,11 @@ Tabela de ativos: linha inteira clicável (hover), abre `/investimentos/:id`. No
 - Tipos e modelos por quadro: tabela do §14.5.
 - Cores dos gráficos e das tabelas seguem a paleta (J22).
 
-### Endpoints (propostos)
-
 ### No celular
 
 Mesma preferência, outra apresentação (§14.5): número em destaque grande no topo, os outros quadrinhos num carrossel, abas com os gráficos/listas visíveis (um por vez, com o tipo e o modelo salvos). "Personalizar" abre a lista: números do topo (ligar, ↑ ↓, ★ destaque) e gráficos (ligar, ↑ ↓, tipo, modelo). Não tem tamanho.
 
-### Endpoints (propostos)
+### Endpoints
 
 `GET /painel/?mes=` (números) e `GET`/`PATCH /auth/usuario/painel/` (layout). Arrastar só muda a ordem no cliente até salvar; ao concluir, `PATCH`. A preferência é da conta: ao abrir o início em outro aparelho, o app busca de novo e mostra a mesma configuração.
 

@@ -20,8 +20,8 @@ Ordem dos **domínios**. Telas, endpoints e campos por objetivo do usuário: `do
 - simulador e guardar todo mês — J17 (API pronta)
 
 ## Fase 4
-- investimentos: cadastro de ativos e **demonstrativo da carteira** (totais, rentabilidade, distribuição) — J18 a J20
-- painel inicial personalizável — J21
+- investimentos: cadastro de ativos e **demonstrativo da carteira** (totais, rentabilidade, distribuição) — J18 a J20 (API pronta: `apps/investimentos`)
+- painel inicial personalizável — J21 (API pronta: `apps/painel` + preferência do painel)
 
 ## Fase 5
 - amigos — J26
@@ -31,7 +31,7 @@ Ordem dos **domínios**. Telas, endpoints e campos por objetivo do usuário: `do
 
 ## Transversal (depois do MVP de autenticação; posição a confirmar)
 - aparência — J22 (API pronta: `/auth/usuario/aparencia/`)
-- preferência do painel — parte de J21 (API pronta: `/auth/usuario/painel/`; falta `GET /painel/?mes=`)
+- preferência do painel — parte de J21 (API pronta: `/auth/usuario/painel/` e `GET /painel/?mes=`)
 - instalar como app — J23 (só frontend, sem API)
 - sessão de 30 min por inatividade — ajuste em J4 (`docs/regras_negocio.md` §2.3)
 - acesso rápido com biometria / senha do celular — J24 (depois de definir o domínio final do frontend)

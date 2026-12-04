@@ -1,7 +1,7 @@
 """Totais e saldos do mês (docs/calculos_financeiro.md). Única fonte destes números.
 
 Guardado no mês = aportes − resgates dos objetivos com data no mês (§10.4).
-Investido no mês é zero até a Fase 4.
+Investido no mês = aportes marcados para tirar do saldo − resgates da carteira (§12.6).
 Comprometido = despesas não pagas do mês + parcelas de faturas futuras em aberto.
 Nas próximas a pagar, o que é do cartão aparece agrupado por fatura.
 """
@@ -14,6 +14,9 @@ from apps.financeiro.enums.situacao_despesa import SituacaoDespesa
 from apps.financeiro.helpers.mes import formatar_mes
 from apps.financeiro.services.despesas_do_mes import despesas_do_mes
 from apps.financeiro.services.rendas_do_mes import rendas_do_mes
+from apps.investimentos.services.movimentos import (
+    investido_no_mes as calcular_investido,
+)
 from apps.objetivos.services.movimentos import guardado_no_mes as calcular_guardado
 from apps.parcelamentos.services.parcelas import parcelas_futuras_em_aberto
 
@@ -79,7 +82,7 @@ def calcular_resumo(usuario, mes, hoje=None):
     )
     despesas_a_pagar = total_despesas - despesas_pagas
     guardado_no_mes = calcular_guardado(usuario, mes)
-    investido_no_mes = ZERO
+    investido_no_mes = calcular_investido(usuario, mes)
 
     saldo_atual = total_rendas - despesas_pagas - guardado_no_mes - investido_no_mes
     saldo_previsto = (

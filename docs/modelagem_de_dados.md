@@ -222,7 +222,7 @@ Guardado = aportes − resgates (`MovimentacaoObjetivo`).
 
 ### Investimento (ativo da carteira)
 
-Fase 4. Entidade `Investimento`, campo `usuario`.
+App `investimentos`. Entidade `Investimento`, campo `usuario`. `valor_aplicado` e `valor_atual` são a posição de hoje e só mudam pelas movimentações (serviços em `services/operacoes.py`).
 
 - nome
 - tipo (`renda_fixa`, `acao`, `fii`, `tesouro`, `cripto`, `fundo`, `outro`)
@@ -231,7 +231,10 @@ Fase 4. Entidade `Investimento`, campo `usuario`.
 - valor_atual
 - quantidade (opcional)
 - data_aplicacao_inicial (opcional)
+- observacao (opcional)
 - status (`ativo`, `encerrado`)
+
+Resultado, rentabilidade, distribuição e patrimônio investido são calculados (`services/carteira.py`).
 
 ### Movimentação de investimento
 
@@ -240,6 +243,8 @@ Fase 4. Entidade `Investimento`, campo `usuario`.
 - valor
 - data
 - tira_do_saldo (bool; só no aporte)
+
+`MovimentacaoInvestimento`. Nunca é apagada, nem ao encerrar. O cadastro grava o aporte inicial; resgate baixa o aplicado na mesma proporção do atual.
 
 ---
 
