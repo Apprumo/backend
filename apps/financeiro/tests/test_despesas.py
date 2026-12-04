@@ -101,13 +101,13 @@ class TesteDespesas(TestCase):
         )
         self.assertEqual(resposta.status_code, 400)
 
-    def test_recusa_valor_zero_e_forma_de_cartao(self):
+    def test_recusa_valor_zero_e_cartao_sem_cartao(self):
         zero = criar_despesa(self.cliente, self.categoria, valor="0.00")
         self.assertEqual(zero.status_code, 400)
         self.assertIn("valor", zero.data["erros"])
         cartao = criar_despesa(self.cliente, self.categoria, forma_pagamento="cartao")
         self.assertEqual(cartao.status_code, 400)
-        self.assertIn("forma_pagamento", cartao.data["erros"])
+        self.assertIn("cartao", cartao.data["erros"])
 
     def test_recusa_categoria_de_outro_usuario(self):
         outro = cliente_autenticado("bia@exemplo.com", "Bia")

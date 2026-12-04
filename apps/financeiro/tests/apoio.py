@@ -43,3 +43,16 @@ def criar_renda(cliente, **campos):
         **campos,
     }
     return cliente.post(f"{API}/rendas/", corpo, format="json")
+
+
+def criar_cartao(cliente, **campos):
+    """Cartão que fecha dia 5 e vence dia 12 (fatura vence no mesmo mês)."""
+    corpo = {
+        "nome": "Cartão Roxo",
+        "final": "1234",
+        "limite": "5000.00",
+        "dia_fechamento": 5,
+        "dia_vencimento": 12,
+        **campos,
+    }
+    return cliente.post(f"{API}/cartoes/", corpo, format="json")

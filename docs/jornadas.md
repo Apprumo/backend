@@ -38,10 +38,10 @@ Rotas com `/` (ex.: `/entrar`) são do **Angular**. Rotas com `/auth/` ou `/desp
 | J8 | Marcar paga / tirar a marca | MVP | Pronto (API e telas) | `/despesas` |
 | J9 | Registrar renda | MVP | Pronto (API e telas) | `/rendas`, `/rendas/nova`, `/rendas/:id` |
 | J10 | Ver saldo do mês | MVP | Pronto (API e telas) | `/inicio` |
-| J11 | Cadastrar cartão | Fase 2 | Contrato parcial | `/cartoes`, `/cartoes/novo`, `/cartoes/:id/editar` |
-| J12 | Despesa no cartão | Fase 2 | Só domínio | `/despesas/nova` |
-| J13 | Parcelar despesa | Fase 2 | Só domínio | `/despesas/nova` |
-| J14 | Pagar parcela | Fase 2 | Só domínio | `/despesas/:id/parcelas` |
+| J11 | Cadastrar cartão | Fase 2 | Pronto (API e telas) | `/cartoes`, `/cartoes/novo`, `/cartoes/:id/editar` |
+| J12 | Despesa no cartão | Fase 2 | Pronto (API e telas) | `/despesas/nova` |
+| J13 | Parcelar despesa | Fase 2 | Pronto (API e telas) | `/despesas/nova` |
+| J14 | Pagar parcela | Fase 2 | Pronto (API e telas) | `/despesas/:id/parcelas` |
 | J15 | Objetivo e aporte | Fase 3 | Só domínio | `/objetivos`, `/objetivos/novo`, `/objetivos/:id` |
 | J16 | Reserva de emergência | Fase 3 | Só domínio | `/objetivos/reserva` |
 | J17 | Simulador e guardar todo mês | Fase 3 | Só domínio | `/objetivos` (abas) |
@@ -52,7 +52,7 @@ Rotas com `/` (ex.: `/entrar`) são do **Angular**. Rotas com `/auth/` ou `/desp
 | J22 | Personalizar aparência | Transversal | Pronto (API e telas) | `/conta/aparencia` |
 | J23 | Instalar o app (PC, Android, iPhone) | Transversal | Só frontend | (todas) |
 | J24 | Acesso rápido (biometria / senha do celular) | Transversal | Só domínio | `/entrar`, `/conta` |
-| J25 | Fatura do cartão | Fase 2 | Só domínio | `/cartoes/:id` |
+| J25 | Fatura do cartão | Fase 2 | Pronto (API e telas) | `/cartoes/:id` |
 | J26 | Amigos | Fase 5 | Só domínio | `/amigos` |
 | J27 | Despesa compartilhada e acertos | Fase 5 | Só domínio | `/despesas/nova`, `/despesas/:id`, `/amigos` |
 | J28 | Contas bancárias | Fase 5 | Só domínio | `/contas`, `/contas/nova`, `/contas/:id/editar` |
@@ -100,7 +100,7 @@ Depois de J1 ou J2, o usuário entra no layout logado.
 
 **Home autenticada hoje:** `/inicio` mostra o resumo do mês de `GET /resumo-mes/` (J10). Painel personalizável (J21) ainda não.
 
-**Entregue no código (MVP):** barra lateral com os módulos (computador) e gaveta pelo ☰ (celular); foto do perfil abre o painel de perfil (Aparência, Dados da conta, Sair); abas Início · Despesas · + · Cartões · Objetivos (Cartões e Objetivos abrem "em breve"); a folha do + tem Nova despesa, Nova renda e Nova categoria (Importar extrato e Novo objetivo entram com as fases deles); boas-vindas no celular. Ainda não: sino de avisos, "‹ Voltar" nas telas de entrar e cadastro.
+**Entregue no código (MVP):** barra lateral com os módulos (computador) e gaveta pelo ☰ (celular); foto do perfil abre o painel de perfil (Aparência, Dados da conta, Sair); abas Início · Despesas · + · Cartões · Objetivos (Objetivos abre "em breve"; Cartões desde a Fase 2); a folha do + tem Nova despesa, Nova renda e Nova categoria (Importar extrato e Novo objetivo entram com as fases deles); boas-vindas no celular. Ainda não: sino de avisos, "‹ Voltar" nas telas de entrar e cadastro.
 
 ---
 
@@ -541,7 +541,7 @@ Apps: `apps/cartoes/`, `apps/parcelamentos/`. Pasta Angular: `funcionalidades/ca
 
 ## J11 — Cadastrar cartão
 
-**Selo:** contrato parcial.
+**Selo:** pronto (API e telas). Contrato: `docs/api_rest.md` § Cartões e fatura. A lista mostra, por cartão, a fatura atual e o limite disponível (calculados).
 
 **Objetivo:** ter um ou mais cartões. Despesa no cartão **não** é à vista (§4.1, §8).
 
@@ -558,6 +558,7 @@ Apps: `apps/cartoes/`, `apps/parcelamentos/`. Pasta Angular: `funcionalidades/ca
 |---|---|---|
 | `GET` | `/cartoes/` | Bearer |
 | `POST` | `/cartoes/` | Bearer |
+| `GET`/`PATCH`/`DELETE` | `/cartoes/{id}/` | Bearer |
 
 ### Campos de domínio (`docs/modelagem_de_dados.md`)
 
@@ -578,7 +579,7 @@ Importação de fatura é J29.
 
 ## J12 — Despesa no cartão
 
-**Selo:** só domínio.
+**Selo:** pronto (API e telas). A despesa entra nas despesas do **mês da fatura** e é paga junto com a fatura (não tem "marcar paga" própria). Fixa no cartão (assinatura) repete em toda fatura até encerrar.
 
 **Objetivo:** lançar despesa no cartão (J11 + J7), forma "No cartão".
 
@@ -590,7 +591,7 @@ O formulário mostra o seletor de cartão (com o dia de fechamento). A compra en
 
 ## J13 — Parcelar despesa
 
-**Selo:** só domínio.
+**Selo:** pronto (API e telas). Valores do resumo: `POST /parcelamentos/simular/` antes de salvar. Depois de salvar, o app abre a tela das parcelas.
 
 **Objetivo:** forma "Parcelado": informar valor total, número de parcelas (campo numérico 2–48), data da compra e cartão; o backend gera as parcelas (§5, `docs/fluxos_financeiros.md`).
 
@@ -604,7 +605,7 @@ O resumo do formulário mostra "1ª a (n−1)ª parcela" e "nª parcela" com os 
 
 ## J14 — Pagar parcela
 
-**Selo:** só domínio.
+**Selo:** pronto (API e telas): `GET /despesas/{id}/parcelas/`, `POST …/pagar-proxima/` e `POST …/desfazer-ultima/` (tira a marca da última paga).
 
 **Objetivo:** pagar **uma** parcela. As outras não mudam. Futuras continuam independentes (§5.3).
 
@@ -612,7 +613,7 @@ Tela: `/despesas/:id/parcelas`, aberta pela compra parcelada na lista de despesa
 
 Botão "Pagar parcela" na próxima; nas futuras, "Pagar próxima parcela" (paga sempre a primeira em aberto, §5.3). Editar a compra: `/despesas/:id`.
 
-Endpoint e campos: a fechar. Recalcular saldo no backend, não no cliente.
+Endpoints em `docs/api_rest.md` § Despesa no cartão e parcelas. Parcela da fatura paga conta como paga. Saldo recalculado no backend, não no cliente.
 
 ---
 
@@ -959,7 +960,7 @@ Entrar sem nunca ter senha (cadastro só com passkey). Login social. 2FA.
 
 ## J25 — Fatura do cartão
 
-**Selo:** só domínio. Regras: `docs/regras_negocio.md` §8.2.
+**Selo:** pronto (API e telas). Regras: `docs/regras_negocio.md` §8.2. Abre na fatura atual (ou no `?mes=`). "Amigos te devem" é 0 até J27; "Importar fatura" chega com J29.
 
 **Objetivo:** ver e pagar a fatura do mês de um cartão, sabendo o que é de amigos.
 

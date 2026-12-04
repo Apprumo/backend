@@ -6,6 +6,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("apps.autenticacao.urls")),
     path("api/v1/", include("apps.financeiro.urls")),
+    path("api/v1/", include("apps.cartoes.urls")),
+    path("api/v1/", include("apps.parcelamentos.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         "api/docs/",

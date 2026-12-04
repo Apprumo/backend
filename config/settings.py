@@ -77,6 +77,8 @@ INSTALLED_APPS = [
     "apps.comum",
     "apps.autenticacao",
     "apps.financeiro",
+    "apps.cartoes",
+    "apps.parcelamentos",
 ]
 
 MIDDLEWARE = [

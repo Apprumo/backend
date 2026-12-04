@@ -9,9 +9,11 @@ from apps.financeiro.enums.repeticao import Repeticao
 class Despesa(ModeloPadrao):
     """Despesa do usuário (§4).
 
-    `data` é a data do pagamento (à vista) ou do vencimento (conta a pagar). Na fixa,
-    é a primeira ocorrência; nos meses seguintes vale o mesmo dia (ou o último dia do
-    mês, se ele for menor). A situação é calculada (`services/despesas_do_mes.py`).
+    `data` é a data do pagamento (à vista), do vencimento (conta a pagar) ou da compra
+    (cartão e parcelado). Na fixa, é a primeira ocorrência; nos meses seguintes vale o
+    mesmo dia (ou o último dia do mês, se ele for menor). No cartão, a despesa entra no
+    mês da fatura (`apps/cartoes`); no parcelado, cada parcela entra no mês da fatura
+    dela (`apps/parcelamentos`). A situação é calculada (`services/despesas_do_mes.py`).
     """
 
     usuario = models.ForeignKey(
@@ -36,6 +38,16 @@ class Despesa(ModeloPadrao):
     data = models.DateField()
     # Só na fixa: primeiro dia do último mês em que ela vale. Nulo = continua.
     encerrada_em = models.DateField(null=True, blank=True)
+    # Só no cartão e no parcelado.
+    cartao = models.ForeignKey(
+        "cartoes.Cartao",
+        on_delete=models.PROTECT,
+        related_name="despesas",
+        null=True,
+        blank=True,
+    )
+    # Só no parcelado (2 a 48).
+    numero_parcelas = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         verbose_name = "despesa"

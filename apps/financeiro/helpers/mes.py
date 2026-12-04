@@ -40,9 +40,25 @@ def mes_atual():
     return primeiro_dia(timezone.localdate())
 
 
+def somar_meses(mes, quantidade):
+    """Primeiro dia do mês `quantidade` meses depois (ou antes, se negativo)."""
+    indice = mes.year * 12 + (mes.month - 1) + quantidade
+    return date(indice // 12, indice % 12 + 1, 1)
+
+
+def meses_entre(inicio, fim):
+    """Quantos meses de `inicio` até `fim` (ambos primeiro dia do mês)."""
+    return (fim.year - inicio.year) * 12 + (fim.month - inicio.month)
+
+
+def dia_no_mes(dia, mes):
+    """O dia `dia` dentro de `mes`; se o mês for mais curto, o último dia."""
+    return mes.replace(day=min(dia, ultimo_dia(mes).day))
+
+
 def data_no_mes(data, mes):
     """Mesmo dia de `data` dentro de `mes`; se o mês for mais curto, o último dia."""
-    return mes.replace(day=min(data.day, ultimo_dia(mes).day))
+    return dia_no_mes(data.day, mes)
 
 
 def mes_da_requisicao(request):

@@ -1,28 +1,31 @@
-"""Despesas que valem num mês, com a situação calculada (§4.3)."""
+"""Despesas que valem num mês, com o valor do mês e a situação calculada (§4.3).
 
-from dataclasses import dataclass
-from datetime import date
+- À vista e conta a pagar: no mês da data (variável) ou todo mês (fixa).
+- No cartão: no mês da fatura em que a compra cai (§8.2); a fixa, em toda fatura.
+- Parcelado: cada parcela no mês da fatura dela (§5.2), com o valor da parcela.
+"""
 
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.cartoes.services.lancamentos import lancamentos_do_mes
 from apps.financeiro.enums.forma_pagamento import FormaPagamento
 from apps.financeiro.enums.repeticao import Repeticao
 from apps.financeiro.enums.situacao_despesa import SituacaoDespesa
 from apps.financeiro.helpers.mes import data_no_mes, primeiro_dia, ultimo_dia
+from apps.financeiro.helpers.ocorrencia import OcorrenciaDespesa
 from apps.financeiro.models import Despesa, PagamentoDespesa
 
+FORMAS_FORA_DO_CARTAO = (FormaPagamento.A_VISTA, FormaPagamento.CONTA_A_PAGAR)
 
-@dataclass(frozen=True)
-class OcorrenciaDespesa:
-    despesa: Despesa
-    mes: date
-    data_no_mes: date
-    situacao: str
-
-    @property
-    def paga(self):
-        return self.situacao == SituacaoDespesa.PAGA
+__all__ = [
+    "OcorrenciaDespesa",
+    "calcular_situacao",
+    "despesas_do_mes",
+    "filtro_do_mes",
+    "ocorre_no_mes",
+    "ocorrencia",
+]
 
 
 def filtro_do_mes(mes):
@@ -31,7 +34,7 @@ def filtro_do_mes(mes):
     fixas = Q(repeticao=Repeticao.FIXA, data__lte=fim) & (
         Q(encerrada_em__isnull=True) | Q(encerrada_em__gte=mes)
     )
-    return variaveis | fixas
+    return Q(forma_pagamento__in=FORMAS_FORA_DO_CARTAO) & (variaveis | fixas)
 
 
 def ocorre_no_mes(despesa, mes):
@@ -51,12 +54,12 @@ def calcular_situacao(despesa, data, paga, hoje):
 
 
 def ocorrencia(despesa, mes, hoje=None):
-    """Uma despesa num mês em que ela vale."""
+    """Uma despesa à vista ou conta a pagar num mês em que ela vale."""
     hoje = hoje or timezone.localdate()
     data = data_no_mes(despesa.data, mes)
     paga = PagamentoDespesa.objects.filter(despesa=despesa, mes_referencia=mes).exists()
     situacao = calcular_situacao(despesa, data, paga, hoje)
-    return OcorrenciaDespesa(despesa, mes, data, situacao)
+    return OcorrenciaDespesa(despesa, mes, data, situacao, despesa.valor)
 
 
 def despesas_do_mes(usuario, mes, hoje=None):
@@ -76,6 +79,9 @@ def despesas_do_mes(usuario, mes, hoje=None):
     for despesa in despesas:
         data = data_no_mes(despesa.data, mes)
         situacao = calcular_situacao(despesa, data, despesa.pk in pagas, hoje)
-        ocorrencias.append(OcorrenciaDespesa(despesa, mes, data, situacao))
+        ocorrencias.append(
+            OcorrenciaDespesa(despesa, mes, data, situacao, despesa.valor)
+        )
+    ocorrencias.extend(lancamentos_do_mes(usuario, mes, hoje))
     ocorrencias.sort(key=lambda o: (o.data_no_mes, o.despesa.criado_em))
     return ocorrencias

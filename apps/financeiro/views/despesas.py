@@ -10,11 +10,12 @@ from rest_framework.permissions import IsAuthenticated
 from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
 from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
 from apps.comum.helpers.resposta import resposta_erro, resposta_ok
-from apps.financeiro.enums.forma_pagamento import FormaPagamento
+from apps.financeiro.enums.forma_pagamento import FORMAS_NO_CARTAO, FormaPagamento
 from apps.financeiro.enums.repeticao import Repeticao
 from apps.financeiro.helpers.despesas import (
     buscar_despesa,
     buscar_pagamento,
+    campos_alterados,
     mes_padrao,
 )
 from apps.financeiro.helpers.mes import (
@@ -34,11 +35,23 @@ from apps.financeiro.services.despesas_do_mes import (
     ocorre_no_mes,
     ocorrencia,
 )
+from apps.parcelamentos.services.parcelas import (
+    ErroParcelas,
+    gerar_parcelas,
+    remover_parcelas,
+    tem_parcela_paga,
+)
 
 logger = logging.getLogger(__name__)
 
 MENSAGEM_NAO_ENCONTRADA = "Despesa não encontrada."
 MENSAGEM_MES_INVALIDO = "Mês inválido. Use AAAA-MM."
+MENSAGEM_PAGA_NO_CARTAO = (
+    "Despesa no cartão é paga pela fatura do cartão (ou parcela a parcela)."
+)
+MENSAGEM_PARCELAS_PAGAS = (
+    "Esta compra já tem parcelas pagas: não dá para mudar a forma, o cartão nem a data."
+)
 PARAMETRO_MES = OpenApiParameter(
     "mes",
     str,
@@ -93,7 +106,13 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
                 status.HTTP_400_BAD_REQUEST,
                 serializer.errors,
             )
-        despesa = serializer.save(usuario=request.user, criado_por=request.user)
+        try:
+            with transaction.atomic():
+                despesa = serializer.save(usuario=request.user, criado_por=request.user)
+                if despesa.forma_pagamento == FormaPagamento.PARCELADO:
+                    gerar_parcelas(despesa, por=request.user)
+        except ErroParcelas as erro:
+            return resposta_erro(str(erro), status.HTTP_400_BAD_REQUEST)
         logger.info("Despesa criada. id=%s", despesa.pk)
         return resposta_ok(
             "Despesa registrada.",
@@ -135,10 +154,32 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
                 status.HTTP_400_BAD_REQUEST,
                 serializer.errors,
             )
+        dados = serializer.validated_data
+        era_parcelado = despesa.forma_pagamento == FormaPagamento.PARCELADO
+        if (
+            era_parcelado
+            and campos_alterados(despesa, dados, ["forma_pagamento", "cartao", "data"])
+            and tem_parcela_paga(despesa)
+        ):
+            return resposta_erro(MENSAGEM_PARCELAS_PAGAS, status.HTTP_400_BAD_REQUEST)
+        regerar = campos_alterados(
+            despesa,
+            dados,
+            ["forma_pagamento", "valor", "numero_parcelas", "cartao", "data"],
+        )
         extras = {"atualizado_por": request.user}
-        if serializer.validated_data.get("repeticao") == Repeticao.VARIAVEL:
+        if dados.get("repeticao") == Repeticao.VARIAVEL:
             extras["encerrada_em"] = None
-        serializer.save(**extras)
+        try:
+            with transaction.atomic():
+                serializer.save(**extras)
+                if despesa.forma_pagamento == FormaPagamento.PARCELADO:
+                    if regerar or not era_parcelado:
+                        gerar_parcelas(despesa, por=request.user)
+                elif era_parcelado:
+                    remover_parcelas(despesa, por=request.user)
+        except ErroParcelas as erro:
+            return resposta_erro(str(erro), status.HTTP_400_BAD_REQUEST)
         logger.info("Despesa editada. id=%s", despesa.pk)
         return resposta_ok("Despesa atualizada.", dict(serializer.data))
 
@@ -173,6 +214,8 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
                 "Despesa à vista já nasce paga.",
                 status.HTTP_400_BAD_REQUEST,
             )
+        if despesa.forma_pagamento in FORMAS_NO_CARTAO:
+            return resposta_erro(MENSAGEM_PAGA_NO_CARTAO, status.HTTP_400_BAD_REQUEST)
         corpo = MesSerializer(data=request.data)
         if not corpo.is_valid():
             return resposta_erro(
@@ -216,6 +259,8 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
                 "Despesa à vista é sempre paga.",
                 status.HTTP_400_BAD_REQUEST,
             )
+        if despesa.forma_pagamento in FORMAS_NO_CARTAO:
+            return resposta_erro(MENSAGEM_PAGA_NO_CARTAO, status.HTTP_400_BAD_REQUEST)
         corpo = MesSerializer(data=request.data)
         if not corpo.is_valid():
             return resposta_erro(

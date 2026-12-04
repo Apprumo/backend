@@ -1,7 +1,8 @@
 """Totais e saldos do mês (docs/calculos_financeiro.md). Única fonte destes números.
 
-Guardado no mês e investido no mês são zero até as Fases 3 e 4 existirem; o
-comprometido do MVP são as despesas não pagas do mês (sem parcelas futuras ainda).
+Guardado no mês e investido no mês são zero até as Fases 3 e 4 existirem.
+Comprometido = despesas não pagas do mês + parcelas de faturas futuras em aberto.
+Nas próximas a pagar, o que é do cartão aparece agrupado por fatura.
 """
 
 from decimal import ROUND_HALF_UP, Decimal
@@ -12,6 +13,7 @@ from apps.financeiro.enums.situacao_despesa import SituacaoDespesa
 from apps.financeiro.helpers.mes import formatar_mes
 from apps.financeiro.services.despesas_do_mes import despesas_do_mes
 from apps.financeiro.services.rendas_do_mes import rendas_do_mes
+from apps.parcelamentos.services.parcelas import parcelas_futuras_em_aberto
 
 ZERO = Decimal("0.00")
 CEM = Decimal("100.0")
@@ -33,7 +35,7 @@ def _gastos_por_categoria(ocorrencias, total_despesas):
     for item in ocorrencias:
         categoria = item.despesa.categoria
         atual = por_categoria.setdefault(categoria.pk, [categoria, ZERO])
-        atual[1] += item.despesa.valor
+        atual[1] += item.valor
     linhas = sorted(por_categoria.values(), key=lambda par: (-par[1], par[0].nome))
     resultado = []
     acumulado = Decimal("0.0")
@@ -60,14 +62,14 @@ def calcular_resumo(usuario, mes, hoje=None):
     rendas = rendas_do_mes(usuario, mes)
 
     total_rendas = sum((renda.valor for renda in rendas), ZERO)
-    total_despesas = sum((item.despesa.valor for item in ocorrencias), ZERO)
+    total_despesas = sum((item.valor for item in ocorrencias), ZERO)
     despesas_pagas = sum(
-        (item.despesa.valor for item in ocorrencias if item.paga),
+        (item.valor for item in ocorrencias if item.paga),
         ZERO,
     )
     despesas_atrasadas = sum(
         (
-            item.despesa.valor
+            item.valor
             for item in ocorrencias
             if item.situacao == SituacaoDespesa.ATRASADA
         ),
@@ -82,7 +84,7 @@ def calcular_resumo(usuario, mes, hoje=None):
         total_rendas - total_despesas - guardado_no_mes - investido_no_mes
     )
 
-    proximas = [item for item in ocorrencias if not item.paga][:QUANTIDADE_PROXIMAS]
+    comprometido = despesas_a_pagar + parcelas_futuras_em_aberto(usuario, mes)
 
     return {
         "mes": formatar_mes(mes),
@@ -95,18 +97,50 @@ def calcular_resumo(usuario, mes, hoje=None):
         "investido_no_mes": dinheiro(investido_no_mes),
         "saldo_atual": dinheiro(saldo_atual),
         "saldo_previsto": dinheiro(saldo_previsto),
-        "comprometido": dinheiro(despesas_a_pagar),
+        "comprometido": dinheiro(comprometido),
         "quantidade_despesas": len(ocorrencias),
         "quantidade_rendas": len(rendas),
         "gastos_por_categoria": _gastos_por_categoria(ocorrencias, total_despesas),
-        "proximas_a_pagar": [
-            {
-                "id": item.despesa.pk,
-                "descricao": item.despesa.descricao,
-                "valor": dinheiro(item.despesa.valor),
+        "proximas_a_pagar": _proximas(ocorrencias),
+    }
+
+
+def _proximas(ocorrencias):
+    """Não pagas do mês, por data; o que é do cartão vira uma linha por fatura."""
+    linhas = []
+    faturas = {}
+    for item in ocorrencias:
+        if item.paga:
+            continue
+        cartao = item.despesa.cartao
+        if cartao is None:
+            linhas.append(
+                {
+                    "tipo": "despesa",
+                    "id": item.despesa.pk,
+                    "descricao": item.despesa.descricao,
+                    "valor": item.valor,
+                    "data_no_mes": item.data_no_mes,
+                    "situacao": item.situacao,
+                }
+            )
+            continue
+        fatura = faturas.get(cartao.pk)
+        if fatura is None:
+            fatura = {
+                "tipo": "fatura",
+                "id": cartao.pk,
+                "descricao": f"Fatura {cartao.nome}",
+                "valor": ZERO,
                 "data_no_mes": item.data_no_mes,
                 "situacao": item.situacao,
             }
-            for item in proximas
-        ],
-    }
+            faturas[cartao.pk] = fatura
+            linhas.append(fatura)
+        fatura["valor"] += item.valor
+        if item.situacao == SituacaoDespesa.ATRASADA:
+            fatura["situacao"] = SituacaoDespesa.ATRASADA
+    linhas.sort(key=lambda linha: linha["data_no_mes"])
+    for linha in linhas:
+        linha["valor"] = dinheiro(linha["valor"])
+    return linhas[:QUANTIDADE_PROXIMAS]

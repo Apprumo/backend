@@ -33,10 +33,10 @@ Rendas do mês − total de despesas − guardado no mês − investido no mês
 ## Comprometido
 Parcelas futuras + despesas não pagas
 
-No MVP (sem parcelas): as despesas não pagas do mês. Guardado e investido no mês valem 0 até as Fases 3 e 4.
+= despesas não pagas do mês + parcelas de faturas posteriores ao mês, não pagas. Guardado e investido no mês valem 0 até as Fases 3 e 4.
 
 ## Gastos por categoria
-Total por categoria das despesas do mês; percentual = total da categoria / total de despesas × 100, com 1 casa (`ROUND_HALF_UP`); a última categoria fecha 100%. Ordem: maior total primeiro.
+Total por categoria das despesas do mês (no parcelado, a parcela do mês); percentual = total da categoria / total de despesas × 100, com 1 casa (`ROUND_HALF_UP`); a última categoria fecha 100%. Ordem: maior total primeiro.
 
 ## Amigos
 
@@ -57,9 +57,17 @@ Total por categoria das despesas do mês; percentual = total da categoria / tota
 
 ## Fatura do cartão
 
+Serviços: `apps/cartoes/services/fatura.py` e `lancamentos.py`; parcelas em `apps/parcelamentos/services/parcelas.py`.
+
+- Mês da fatura = mês do vencimento. Vence no mesmo mês do fechamento se `dia_vencimento > dia_fechamento`; senão, no mês seguinte. Dia maior que o mês = último dia do mês.
+- Compra entra na fatura cujo fechamento é o primeiro ≥ data da compra; a parcela k entra na fatura da compra + (k − 1) meses.
+- No cartão, a despesa conta no mês da fatura (não no mês da compra), com a situação da fatura: paga se a fatura está paga (ou a parcela foi paga sozinha), atrasada se passou o vencimento, senão a pagar.
+- Situação da fatura: paga (marcada); aberta (hoje ≤ fechamento); atrasada (hoje > vencimento); senão fechada · a pagar.
+
 - Total da fatura = compras e parcelas do período da fatura − estornos
 - A sua parte = total da fatura − partes de amigos reconhecidas
-- Comprometido do cartão = compras e parcelas não pagas, incluindo futuras
+- Comprometido do cartão = compras e parcelas não pagas, incluindo futuras (despesa fixa no cartão conta até a fatura atual)
+- Limite disponível = limite − comprometido (informativo)
 
 ## Objetivos
 

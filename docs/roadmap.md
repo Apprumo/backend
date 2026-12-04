@@ -10,9 +10,9 @@ Ordem dos **domínios**. Telas, endpoints e campos por objetivo do usuário: `do
 - saldo do mês — J10 (API pronta: `GET /resumo-mes/`)
 
 ## Fase 2
-- cartões — J11, J12
-- parcelamentos — J13, J14
-- fatura do cartão — J25
+- cartões — J11, J12 (API pronta: `apps/cartoes`)
+- parcelamentos — J13, J14 (API pronta: `apps/parcelamentos`)
+- fatura do cartão — J25 (API pronta)
 
 ## Fase 3
 - objetivos (planejamento e reserva viraram objetivo) — J15

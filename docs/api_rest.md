@@ -79,14 +79,32 @@ A extra vale só no `mes_referencia`; a fixa vale dele em diante até `encerrada
 
 ### Resumo do mês (J10)
 
-- `GET /resumo-mes/?mes=AAAA-MM` → `mensagem`, `mes`, `total_rendas`, `total_despesas`, `despesas_pagas`, `despesas_a_pagar`, `despesas_atrasadas`, `guardado_no_mes`, `investido_no_mes`, `saldo_atual`, `saldo_previsto`, `comprometido`, `quantidade_despesas`, `quantidade_rendas`, `gastos_por_categoria[]` (`categoria` {`id`, `nome`}, `total`, `percentual` com 1 casa, somando 100), `proximas_a_pagar[]` (até 5 não pagas: `id`, `descricao`, `valor`, `data_no_mes`, `situacao`)
+- `GET /resumo-mes/?mes=AAAA-MM` → `mensagem`, `mes`, `total_rendas`, `total_despesas`, `despesas_pagas`, `despesas_a_pagar`, `despesas_atrasadas`, `guardado_no_mes`, `investido_no_mes`, `saldo_atual`, `saldo_previsto`, `comprometido`, `quantidade_despesas`, `quantidade_rendas`, `gastos_por_categoria[]` (`categoria` {`id`, `nome`}, `total`, `percentual` com 1 casa, somando 100), `proximas_a_pagar[]` (até 5 não pagas: `tipo` `despesa` ou `fatura`, `id` — da despesa ou do cartão —, `descricao`, `valor`, `data_no_mes`, `situacao`; o que é do cartão vem somado numa linha por fatura)
 
 Somente leitura. Fórmulas em `docs/calculos_financeiro.md`; o cliente não recalcula. `mes` inválido → 400.
 
-### Cartões
+### Cartões e fatura (J11, J25)
 
-- `GET /cartoes/`
-- `POST /cartoes/`
+- `GET /cartoes/` → `mensagem`, `cartoes[]`: `id`, `nome`, `final` (4 dígitos ou `null`), `limite`, `dia_fechamento`, `dia_vencimento`, `criado_em` e, calculados, `comprometido`, `limite_disponivel`, `fatura_atual` (`mes`, `total`, `situacao`, `data_vencimento`)
+- `POST /cartoes/` — body: `nome`, `final` (opcional), `limite`, `dia_fechamento`, `dia_vencimento` (1 a 31) → 201. Número completo, validade e código nunca são aceitos nem guardados.
+- `GET /cartoes/{id}/`, `PATCH /cartoes/{id}/`, `DELETE /cartoes/{id}/` (exclusão lógica: compras lançadas ficam; faturas depois do mês da exclusão deixam de existir)
+- `GET /cartoes/{id}/faturas/{AAAA-MM}/` → `mes`, `periodo_inicio`, `data_fechamento`, `data_vencimento`, `situacao` (`aberta`, `fechada_a_pagar`, `paga`, `atrasada`), `total`, `sua_parte`, `de_amigos` (0 até a Fase 5), `lancamentos[]` (`id` da despesa, `descricao`, `observacao`, `categoria`, `data` da compra, `valor` no mês, `tipo` `compra`/`parcela`/`fixa`, `parcela` {`numero`, `total`} ou `null`)
+- `POST /cartoes/{id}/faturas/{AAAA-MM}/pagar/` e `/desfazer-pagamento/` → 200 com a fatura
+
+O mês da fatura é o do **vencimento**. Se o dia de vencimento for maior que o de fechamento, fecha e vence no mesmo mês; senão, vence no mês seguinte ao fechamento. Compra até o dia do fechamento cai na fatura dele; depois, na seguinte (`apps/cartoes/helpers/fatura.py`).
+
+### Despesa no cartão e parcelas (J12–J14)
+
+- `POST`/`PATCH /despesas/` aceitam `forma_pagamento` `cartao` e `parcelado`, com `cartao` (id, do próprio usuário) e, no parcelado, `numero_parcelas` (2 a 48). Parcelado não pode ser fixo. Fora do cartão, `cartao` e `numero_parcelas` viram `null`.
+- No cartão, a despesa entra nas despesas do **mês da fatura**; `GET /despesas/?mes=` traz `cartao` {`id`, `nome`}, `parcela` {`numero`, `total`} ou `null`, `valor` (o do mês; no parcelado, a parcela) e `valor_total`. `data_no_mes` é o vencimento da fatura.
+- `POST /despesas/{id}/pagar/` e `/desfazer-pagamento/` → 400 no cartão: paga-se a fatura (ou a parcela).
+- Criar o parcelado gera as parcelas. Editar valor ou número regera só as não pagas; com parcela paga, mudar forma, cartão ou data → 400.
+- `GET /despesas/{id}/parcelas/` → `despesa` (`id`, `descricao`, `valor_total`, `numero_parcelas`, `data`, `cartao`), `pagas`, `ja_pago`, `falta_pagar`, `parcelas[]` (`id`, `numero`, `valor`, `mes_fatura`, `vencimento`, `situacao` `paga`/`atrasada`/`proxima`/`futura`, `paga_em`)
+- `POST /despesas/{id}/parcelas/pagar-proxima/` — paga a primeira em aberto (§5.3); 400 se todas pagas
+- `POST /despesas/{id}/parcelas/desfazer-ultima/` — tira a marca da última paga por aqui
+- `POST /parcelamentos/simular/` — body: `valor`, `numero_parcelas` → `valor_parcela`, `valor_ultima`, `parcelas[]` (para o formulário mostrar antes de salvar)
+
+Parcela paga sozinha ou pela fatura do mês dela conta como paga. Despesa ou cartão de outro usuário → 404 (ou 400 em `erros.cartao` no body).
 
 ### Investimentos (Fase 4 — fora do MVP)
 
@@ -104,12 +122,9 @@ Campos do payload em português (`valor`, `data_vencimento`, `usuario` nunca env
 
 Rotas que as telas do protótipo precisam. Nada abaixo existe ainda; o front não usa até o PLAN fechar campos e status. Regras em `docs/regras_negocio.md`; jornadas em `docs/jornadas.md`.
 
-### Parcelas e cartões (J12–J14, J25)
+### Despesas compartilhadas na lista e na fatura (J27)
 
-- `GET /despesas/?mes=AAAA-MM` passa a trazer `valor_sua_parte` e o resumo do compartilhamento (J27); `forma_pagamento` ganha `cartao` e `parcelado`
-- `GET /despesas/{id}/parcelas/`; `POST /despesas/{id}/parcelas/pagar-proxima/`
-- `GET /cartoes/{id}/faturas/{AAAA-MM}/` — total, sua parte, de amigos, situação e lançamentos
-- `POST /cartoes/{id}/faturas/{AAAA-MM}/pagar/` e `/desfazer-pagamento/`
+- `GET /despesas/?mes=AAAA-MM` passa a trazer `valor_sua_parte` e o resumo do compartilhamento; a fatura passa a preencher `de_amigos`
 
 ### Amigos e despesas compartilhadas (J26, J27)
 

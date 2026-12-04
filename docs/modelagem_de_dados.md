@@ -53,11 +53,12 @@ App `financeiro`. Campos marcados *(fase)* ainda não existem no banco.
 - descricao (até 120)
 - observacao (opcional, até 500)
 - valor (total; no parcelado, o total da compra)
-- forma_pagamento (`a_vista`, `conta_a_pagar`; `cartao` e `parcelado` *(Fase 2)*)
+- forma_pagamento (`a_vista`, `conta_a_pagar`, `cartao`, `parcelado`)
 - repeticao (`variavel`, `fixa`)
 - data (pagamento ou vencimento, conforme a forma; na fixa, a primeira ocorrência)
 - encerrada_em (só na fixa: primeiro dia do último mês em que vale; nulo = continua)
-- cartao *(Fase 2; obrigatório em `cartao` e `parcelado`)*
+- cartao (obrigatório em `cartao` e `parcelado`; nulo nas outras)
+- numero_parcelas (só no parcelado, 2 a 48)
 - compartilhada, divisao *(Fase 5)*
 - importacao *(Fase 5; de qual importação veio)*
 
@@ -74,12 +75,14 @@ Marca de paga de uma conta a pagar **num mês** (a fixa é paga mês a mês). Um
 
 ### Parcela
 
+App `parcelamentos`. Gerada pelo backend ao criar o parcelado; editar valor ou número regera só as não pagas (as antigas em aberto viram excluídas logicamente).
+
 - despesa (o parcelamento)
-- numero (1..n)
-- valor (centavos de diferença na última)
-- data_vencimento
-- fatura
-- paga
+- numero (1..n; único por despesa entre as não excluídas)
+- valor (total ÷ n truncado; centavos de diferença na última)
+- paga (bool) e paga_em
+
+Mês da fatura e vencimento **não** são gravados: mês da fatura da compra + (numero − 1), calculados com o cartão de hoje. Paga = `paga` ou a fatura daquele mês paga.
 
 ---
 
@@ -98,6 +101,8 @@ App `financeiro`.
 
 ### Cartão de Crédito
 
+App `cartoes`.
+
 - usuario
 - nome
 - final (4 dígitos, opcional; nunca o número completo, validade ou código)
@@ -105,15 +110,12 @@ App `financeiro`.
 - dia_fechamento
 - dia_vencimento
 
-### Fatura
+### Fatura (calculada) e Pagamento de fatura
 
-Uma por cartão e mês. Total e "sua parte" são calculados.
+A fatura não é gravada: período, fechamento, vencimento, total, "sua parte" e situação são calculados por cartão e mês (mês do vencimento). Só a marca de paga é gravada, em `PagamentoFatura` (app `cartoes`), uma por cartão e mês entre as não excluídas; tirar a marca = exclusão lógica.
 
 - cartao
-- mes_referencia
-- data_fechamento
-- data_vencimento
-- paga (bool); "aberta", "fechada" e "atrasada" são calculadas
+- mes_referencia (primeiro dia do mês do vencimento)
 
 ---
 

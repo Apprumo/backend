@@ -21,5 +21,12 @@ def mes_padrao(despesa, mes):
     return mes_atual()
 
 
+def campos_alterados(despesa, dados, campos):
+    """Algum dos `campos` vem no PATCH com valor diferente do atual?"""
+    return any(
+        campo in dados and dados[campo] != getattr(despesa, campo) for campo in campos
+    )
+
+
 def buscar_pagamento(despesa, mes):
     return PagamentoDespesa.objects.filter(despesa=despesa, mes_referencia=mes).first()
