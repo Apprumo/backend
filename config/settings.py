@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "apps.financeiro",
     "apps.cartoes",
     "apps.parcelamentos",
+    "apps.objetivos",
 ]
 
 MIDDLEWARE = [

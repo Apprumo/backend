@@ -75,7 +75,12 @@ Serviços: `apps/cartoes/services/fatura.py` e `lancamentos.py`; parcelas em `ap
 - Média mensal = (alvo − guardado) / meses restantes (do próximo mês até o mês alvo, inclusive)
 - Progresso = guardado / alvo × 100
 - Reserva de emergência (modelo N meses) = gastos fixos atuais × N; personalizada = maior entre (gastos fixos × N) e o valor fixo informado
-- Simulador: valor por objetivo = renda do mês × percentual; meses até terminar = teto(falta / valor)
+- Simulador: valor por objetivo = renda do mês × percentual; meses até terminar = teto(falta / valor); `passa_da_sobra` quando o total passa de rendas − despesas do mês
+- Concluído = guardado ≥ alvo (calculado, não gravado); progresso limitado a 100
+- Aporte ≤ saldo atual do mês; resgate ≤ guardado. Excluir o objetivo devolve o guardado ao saldo (resgate de origem `exclusao`)
+- Guardar todo mês: confirmar (ou "outro valor") gera o aporte do mês; "não enviei" não gera nada; corrigir troca o aporte
+
+Serviços: `apps/objetivos/services/` (`calculos.py`, `movimentos.py`, `aportes.py`, `simulador.py`, `guardar_todo_mes.py`). O guardado no mês do resumo vem de `movimentos.guardado_no_mes`.
 
 ## Carteira de investimentos (Fase 4)
 

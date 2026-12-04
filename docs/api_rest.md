@@ -106,6 +106,23 @@ O mês da fatura é o do **vencimento**. Se o dia de vencimento for maior que o 
 
 Parcela paga sozinha ou pela fatura do mês dela conta como paga. Despesa ou cartão de outro usuário → 404 (ou 400 em `erros.cartao` no body).
 
+### Objetivos e reserva de emergência (J15–J17)
+
+- `GET /objetivos/` → `gastos_fixos_atuais`, `objetivos[]`: `id`, `nome`, `tipo` (`objetivo`, `reserva_emergencia`), `descricao`, `valor_alvo`, `data_alvo` (`AAAA-MM`), `modelo_reserva` (`3`, `6`, `12`, `personalizado`), `meses_reserva`, `valor_fixo_reserva`, `status` (`ativo`, `pausado`, `concluido`), `guardado`, `falta`, `progresso`, `media_mensal`, `meses_restantes`, `valor_planejado_mes`, `previsao_conclusao`, `criado_em`
+- `POST /objetivos/` — objetivo: `nome`, `valor_alvo`, `data_alvo` (depois deste mês), `descricao`; reserva: `tipo: reserva_emergencia`, `modelo_reserva`, `meses_reserva` e/ou `valor_fixo_reserva` (personalizado), `data_alvo` opcional. Uma reserva por usuário (400 em `erros.tipo`)
+- `GET /objetivos/{id}/` — o mesmo + `historico[]` (`id`, `tipo` `aporte`/`resgate`, `valor`, `data`, `origem` `manual`/`guardar_todo_mes`/`exclusao`)
+- `PATCH /objetivos/{id}/` — `tipo` não muda; `status` só `ativo`/`pausado` (`concluido` é calculado)
+- `DELETE /objetivos/{id}/` — o guardado volta ao saldo (resgate de origem `exclusao` hoje) e o objetivo sai por exclusão lógica
+- `POST /objetivos/{id}/aportes/` e `/resgates/` — body: `valor`, `data` opcional → objetivo com histórico; 400 em `erros.valor` acima do saldo atual do mês (aporte) ou do guardado (resgate)
+- `GET /objetivos/media/?valor_alvo&data_alvo` → `media_mensal`, `meses_restantes` (prévia do formulário, não salva)
+- `GET /objetivos/reserva/alvo/?modelo&meses&valor_fixo` → `gastos_fixos_atuais`, `valor_alvo`, `ja_existe`
+- `POST /objetivos/simular/` — body: `renda` opcional (padrão: rendas do mês), `itens[]` (`objetivo`, `percentual`; soma ≤ 100) → `renda`, `sobra_do_mes`, `total`, `passa_da_sobra`, `itens[]` (`objetivo`, `percentual`, `valor_mes`, `termina_em`, `no_prazo`). Não salva
+- `GET`/`PATCH /objetivos/guardar-todo-mes/` — `dia_lembrete` (1–28), `itens[]` (`objetivo`, `valor_planejado`); no PATCH, `itens` substitui a lista
+- `GET /objetivos/guardar-todo-mes/confirmacoes/?mes=AAAA-MM` → `mes`, `data_lembrete`, `confirmacoes[]` (`objetivo`, `valor_planejado`, `situacao` `pendente`/`confirmado`/`outro_valor`/`nao_enviado`, `valor_enviado`)
+- `POST /objetivos/guardar-todo-mes/confirmacoes/` — body: `objetivo`, `mes`, `situacao`, `valor_enviado` (só em `outro_valor`). Confirmar cria o aporte; corrigir troca o aporte do mês
+
+Objetivo de outro usuário → 404 (ou 400 no body do plano e do simulador).
+
 ### Investimentos (Fase 4 — fora do MVP)
 
 - `GET /investimentos/`
@@ -147,14 +164,6 @@ Rotas que as telas do protótipo precisam. Nada abaixo existe ainda; o front nã
 - `POST /importacoes/` — multipart: `tipo` (`conta`, `fatura`), `conta_bancaria` ou `cartao`, `periodo_inicio`, `periodo_fim`, `arquivo` → 201 com as linhas lidas e a classificação sugerida (o arquivo não é guardado)
 - `POST /importacoes/{id}/confirmar/` — body: linhas marcadas, com correções e compartilhamento → 201
 - `GET /importacoes/` — histórico
-
-### Objetivos (J15–J17)
-
-- `GET`/`POST /objetivos/`, `PATCH /objetivos/{id}/`, `POST /objetivos/{id}/excluir/` — devolvem guardado, média mensal, progresso e previsão calculados
-- `POST /objetivos/{id}/aportes/` e `/resgates/` — body: `valor`, `data`; 400 acima do saldo disponível (aporte) ou do guardado (resgate)
-- `POST /objetivos/simular/` — body: `renda`, percentuais por objetivo → por objetivo: valor, término, no prazo (não salva)
-- `GET`/`PATCH /objetivos/guardar-todo-mes/` — plano (dia e valor por objetivo)
-- `GET /objetivos/guardar-todo-mes/confirmacoes/?mes=AAAA-MM`; `POST /objetivos/guardar-todo-mes/confirmacoes/{id}/` — body: `situacao`, `valor_enviado`
 
 ### Painel inicial (J21)
 

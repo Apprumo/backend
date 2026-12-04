@@ -42,9 +42,9 @@ Rotas com `/` (ex.: `/entrar`) são do **Angular**. Rotas com `/auth/` ou `/desp
 | J12 | Despesa no cartão | Fase 2 | Pronto (API e telas) | `/despesas/nova` |
 | J13 | Parcelar despesa | Fase 2 | Pronto (API e telas) | `/despesas/nova` |
 | J14 | Pagar parcela | Fase 2 | Pronto (API e telas) | `/despesas/:id/parcelas` |
-| J15 | Objetivo e aporte | Fase 3 | Só domínio | `/objetivos`, `/objetivos/novo`, `/objetivos/:id` |
-| J16 | Reserva de emergência | Fase 3 | Só domínio | `/objetivos/reserva` |
-| J17 | Simulador e guardar todo mês | Fase 3 | Só domínio | `/objetivos` (abas) |
+| J15 | Objetivo e aporte | Fase 3 | Pronto (API e telas) | `/objetivos`, `/objetivos/novo`, `/objetivos/:id` |
+| J16 | Reserva de emergência | Fase 3 | Pronto (API e telas) | `/objetivos/reserva` |
+| J17 | Simulador e guardar todo mês | Fase 3 | Pronto (API e telas) | `/objetivos` (abas) |
 | J18 | Cadastrar ativo | Fase 4 | Contrato parcial | `/investimentos`, `/investimentos/novo` |
 | J19 | Movimentar ativo | Fase 4 | Só domínio | `/investimentos/:id` |
 | J20 | Demonstrativo da carteira | Fase 4 | Contrato parcial | `/investimentos` |
@@ -625,13 +625,13 @@ App: `apps/objetivos/` (planejamento e reserva deixaram de ser apps separados). 
 
 Nenhum aporte pode ultrapassar o saldo disponível do mês. Essa validação é do backend; a tela só mostra o erro.
 
-Endpoints propostos em `docs/api_rest.md` (Propostas).
+Endpoints em `docs/api_rest.md` § Objetivos e reserva de emergência.
 
 ---
 
 ## J15 — Objetivo e aporte
 
-**Selo:** só domínio.
+**Selo:** pronto (API e telas). Contrato: `docs/api_rest.md` § Objetivos e reserva de emergência. Guardado, média, progresso e previsão vêm da API; aporte limitado ao saldo atual do mês.
 
 **Objetivo:** dizer quanto e quando; ver quanto guardar por mês; aportar e resgatar.
 
@@ -655,7 +655,7 @@ Sem link de texto para outra tela: a navegação é pelo bloco inteiro ou por bo
 
 ## J16 — Reserva de emergência
 
-**Selo:** só domínio.
+**Selo:** pronto (API e telas). A reserva é um objetivo de tipo `reserva_emergencia` (uma por usuário); o alvo acompanha os gastos fixos atuais.
 
 **Objetivo:** criar, se quiser, a reserva pronta. É um objetivo do tipo `reserva_emergencia` (§11.1).
 
@@ -669,7 +669,7 @@ Detalhe: igual a `/objetivos/:id`, com o modelo da reserva.
 
 ## J17 — Simulador e guardar todo mês
 
-**Selo:** só domínio.
+**Selo:** pronto (API e telas). Simulador não salva; confirmações do guardar todo mês geram o aporte do mês.
 
 ### Aba "Simulador"
 

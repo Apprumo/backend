@@ -15,9 +15,9 @@ Ordem dos **domínios**. Telas, endpoints e campos por objetivo do usuário: `do
 - fatura do cartão — J25 (API pronta)
 
 ## Fase 3
-- objetivos (planejamento e reserva viraram objetivo) — J15
-- reserva de emergência — J16
-- simulador e guardar todo mês — J17
+- objetivos (planejamento e reserva viraram objetivo) — J15 (API pronta: `apps/objetivos`)
+- reserva de emergência — J16 (API pronta)
+- simulador e guardar todo mês — J17 (API pronta)
 
 ## Fase 4
 - investimentos: cadastro de ativos e **demonstrativo da carteira** (totais, rentabilidade, distribuição) — J18 a J20

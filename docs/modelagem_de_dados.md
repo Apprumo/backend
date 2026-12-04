@@ -176,19 +176,19 @@ Ao registrar, distribui `valor_acertado` nas participações reconhecidas do dev
 
 ### Objetivo
 
-Planejamento, cofrinho e reserva de emergência são a mesma entidade.
+Planejamento, cofrinho e reserva de emergência são a mesma entidade. App `objetivos`.
 
 - usuario
 - nome
 - tipo (`objetivo`, `reserva_emergencia`; no máximo uma reserva por usuário)
-- valor_alvo (na reserva por modelo, calculado)
+- valor_alvo (nulo na reserva: calculado pelos gastos fixos atuais)
 - data_alvo (mês e ano; opcional na reserva)
 - modelo_reserva (`3`, `6`, `12`, `personalizado`; só na reserva)
 - meses_reserva, valor_fixo_reserva (só no `personalizado`)
 - descricao (opcional)
-- status (`ativo`, `pausado`, `concluido`)
+- status gravado (`ativo`, `pausado`)
 
-Valor guardado, média mensal, progresso e previsão são calculados.
+Valor guardado, média mensal, progresso, previsão e `concluido` (guardado ≥ alvo) são calculados. Constraint `uma_reserva_por_usuario` entre os não excluídos.
 
 ### Movimentação de objetivo
 
@@ -196,20 +196,27 @@ Valor guardado, média mensal, progresso e previsão são calculados.
 - tipo (`aporte`, `resgate`)
 - valor
 - data
-- origem (`manual`, `guardar_todo_mes`)
+- origem (`manual`, `guardar_todo_mes`, `exclusao`)
 
+Guardado = aportes − resgates (`MovimentacaoObjetivo`).
 ### Plano de guardar todo mês
 
+`PlanoGuardar` (um por usuário) e `ItemPlanoGuardar` (um por plano e objetivo).
+
 - usuario
-- dia_lembrete (1..28)
+- dia_lembrete (1..28, padrão 5)
 - itens: objetivo + valor_planejado
 
 ### Confirmação de guardar todo mês
 
-- plano_item
+`ConfirmacaoGuardar`, uma por objetivo e mês. `pendente` não é gravado: é a falta de confirmação.
+
+- objetivo
 - mes_referencia
-- situacao (`pendente`, `confirmado`, `outro_valor`, `nao_enviado`)
-- valor_enviado (gera a movimentação de aporte quando > 0)
+- situacao (`confirmado`, `outro_valor`, `nao_enviado`)
+- valor_planejado (cópia do plano no momento)
+- valor_enviado
+- movimentacao (o aporte gerado; corrigir troca o aporte)
 
 ---
 
