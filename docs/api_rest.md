@@ -19,9 +19,9 @@ Toda resposta JSON inclui `mensagem` (texto para o cliente). Sucesso **não** us
 ### Autenticação
 
 - `POST /auth/cadastro/` — body: `nome`, `email`, `senha` → 201 com `mensagem`, `id`, `nome`, `email`, `criado_em`, `access`, `refresh`
-- `POST /auth/login/` — body: `email`, `senha` → 200 com `mensagem`, `access`, `refresh`
+- `POST /auth/login/` — body: `email`, `senha` → 200 com `mensagem`, `access`, `refresh`; 429 acima de 30 tentativas/h por IP ou 10/h por e-mail
 - `POST /auth/refresh/` — body: `refresh` → 200 com `mensagem`, `access` e `refresh` (rotação; o anterior vai à blacklist)
-- `POST /auth/sair/` — body: `refresh` → 200 com `mensagem`
+- `POST /auth/sair/` — body: `refresh` → 200 com `mensagem`; encerra a sessão deste dispositivo (refresh e access recusados na hora), sem afetar os outros
 - `GET /auth/usuario/` — Bearer → 200 com `mensagem`, `id`, `nome`, `email`, `criado_em`
 - `POST /auth/usuario/excluir/` — Bearer → 200 com `mensagem` (exclusão lógica)
 - `POST /auth/recuperacao/` — body: `email` → 200 com `mensagem` e link `{FRONTEND_URL}/recuperar/nova#token=...`; 404 se não houver conta; 429 se passar do limite
@@ -29,20 +29,59 @@ Toda resposta JSON inclui `mensagem` (texto para o cliente). Sucesso **não** us
 
 `usuario` / `usuario_id` nunca são aceitos no body. Senha não retorna no JSON.
 
-### Despesas
+Sessão (`docs/regras_negocio.md` §2.3): `access` 5 min, `refresh` 30 min com rotação. Redefinir a senha ou excluir a conta encerra **todas** as sessões na hora: qualquer `access` ou `refresh` anterior recebe 401 `{"mensagem": "Sessão encerrada. Entre novamente."}`. Após o reset, o dono recebe e-mail avisando da troca.
 
-- `GET /despesas/`
-- `POST /despesas/`
+### Preferências da conta (J21, J22)
 
-### Categorias
+Uma por usuário; valem em qualquer aparelho. Sem preferência salva, o `GET` devolve o padrão (não é 404). O primeiro `PATCH` cria.
 
-- `GET /categorias/`
-- `POST /categorias/`
+- `GET`/`PATCH /auth/usuario/aparencia/` — `modo` (`claro`, `escuro`, `sistema`), `paleta` (`azul`, `ardosia`, `verde`, `roxo`, `laranja`, `grafite`, `personalizada`), `cor_primaria` (`#RRGGBB` ou `null`), `cores_graficos` (7 × `#RRGGBB` ou `[]`), `atualizado_em` (só leitura). Padrão: `sistema` + `azul`.
+  - 400 `paleta` fora da lista; 400 `cor_primaria` ausente na `personalizada` ou com contraste menor que 4,5:1 com o branco (a mensagem diz o contraste); 400 `cores_graficos` com quantidade diferente de 7 ou cor fora do formato.
+  - Paleta pronta limpa `cor_primaria` e `cores_graficos`.
+- `GET`/`PATCH /auth/usuario/painel/` — `quadros`, `resumo`, `grafico_carteira`, `atualizado_em`. Lista fechada em `apps/autenticacao/helpers/painel.py` (§14.5, §14.6):
+  - `quadros[]`: `id` (`resumo`, `categorias`, `seis_meses`, `proximas`, `objetivos`, `carteira`, `faturas`, `amigos`), `visivel`, `tamanho` (2, 3, 4 ou 6 colunas de 6), `tipo`, `modelo`, `mostrar_valores`
+  - `resumo[]`: `id` (`rendas`, `despesas`, `pagas`, `a_pagar`, `guardado`, `saldo_previsto`, `amigos`, `faturas`, `investido`), `visivel`, `destaque` (no máximo um), `largo`
+  - `grafico_carteira`: `tipo` (`pizza`, `rosca`, `meia_lua`, `barras`, `tabela`), `agrupar` (`tipo`, `ativo`, `instituicao`), `cores` (`tema`, `vibrante`, `suave`, `personalizadas`), `cores_personalizadas` (até 12), `mostrar_valores`, `mostrar_percentuais`
+  - 400 para quadro, tipo, modelo ou tamanho fora da lista, ids repetidos ou dois destaques. Preferência salva que deixou de ser válida volta como o padrão no `GET`.
 
-### Rendas
+### Categorias (J6)
 
-- `GET /rendas/`
-- `POST /rendas/`
+- `GET /categorias/` → `mensagem`, `categorias[]` (`id`, `nome`, `criado_em`), em ordem de nome
+- `POST /categorias/` — body: `nome` → 201
+- `GET /categorias/{id}/`, `PATCH /categorias/{id}/` — body: `nome`
+- `DELETE /categorias/{id}/` → 200 com `mensagem` (exclusão lógica); 400 se a categoria tiver despesas
+
+Nome único por usuário, sem diferenciar maiúsculas (400 em `erros.nome`). Categoria de outro usuário → 404.
+
+### Despesas (J7, J8)
+
+Formas do MVP: `a_vista` e `conta_a_pagar` (`cartao` e `parcelado` chegam com a Fase 2 e hoje dão 400). Repetição: `variavel` ou `fixa`.
+
+- `GET /despesas/?mes=AAAA-MM` (sem `mes`, o atual) → `mensagem`, `mes`, `despesas[]`:
+  `id`, `descricao`, `observacao`, `valor`, `categoria` (`id`, `nome`), `forma_pagamento`, `repeticao`, `data` (a original), `data_no_mes` (a data dela neste mês), `situacao` (`paga`, `a_pagar`, `atrasada`, calculada), `encerrada_em` (`AAAA-MM` ou `null`)
+- `POST /despesas/` — body: `descricao`, `observacao` (opcional, até 500), `valor`, `categoria` (id), `forma_pagamento`, `repeticao`, `data` → 201 com a despesa (`categoria` como id)
+- `GET /despesas/{id}/`, `PATCH /despesas/{id}/` (mesmos campos, parcial)
+- `DELETE /despesas/{id}/` → 200 com `mensagem` (exclusão lógica; a fixa sai de todos os meses)
+- `POST /despesas/{id}/pagar/` — body opcional: `mes` (`AAAA-MM`; padrão: o mês da data na variável, o atual na fixa) → 200 com a despesa daquele mês. 400 na à vista ou em mês em que ela não vale
+- `POST /despesas/{id}/desfazer-pagamento/` — body opcional: `mes` → 200; 400 na à vista
+- `POST /despesas/{id}/encerrar/` — body opcional: `mes` (último mês em que vale; padrão o atual) → 200; 400 se não for fixa ou se o mês for antes do primeiro
+
+A fixa vale do mês da `data` em diante, no mesmo dia (ou no último dia de meses mais curtos), até `encerrada_em`. Cada mês da fixa é pago separadamente. Categoria de outro usuário → 400 em `erros.categoria`; despesa de outro usuário → 404.
+
+### Rendas (J9)
+
+- `GET /rendas/?mes=AAAA-MM` → `mensagem`, `mes`, `rendas[]`: `id`, `descricao`, `valor`, `tipo` (`fixa`, `extra`), `mes_referencia` (`AAAA-MM`), `encerrada_em` (`AAAA-MM` ou `null`), `criado_em`
+- `POST /rendas/` — body: `descricao`, `valor`, `tipo`, `mes_referencia` (`AAAA-MM`, de 2000 a 2100) → 201
+- `GET /rendas/{id}/`, `PATCH /rendas/{id}/`, `DELETE /rendas/{id}/` (exclusão lógica)
+- `POST /rendas/{id}/encerrar/` — body opcional: `mes` → 200; 400 se não for fixa
+
+A extra vale só no `mes_referencia`; a fixa vale dele em diante até `encerrada_em`.
+
+### Resumo do mês (J10)
+
+- `GET /resumo-mes/?mes=AAAA-MM` → `mensagem`, `mes`, `total_rendas`, `total_despesas`, `despesas_pagas`, `despesas_a_pagar`, `despesas_atrasadas`, `guardado_no_mes`, `investido_no_mes`, `saldo_atual`, `saldo_previsto`, `comprometido`, `quantidade_despesas`, `quantidade_rendas`, `gastos_por_categoria[]` (`categoria` {`id`, `nome`}, `total`, `percentual` com 1 casa, somando 100), `proximas_a_pagar[]` (até 5 não pagas: `id`, `descricao`, `valor`, `data_no_mes`, `situacao`)
+
+Somente leitura. Fórmulas em `docs/calculos_financeiro.md`; o cliente não recalcula. `mes` inválido → 400.
 
 ### Cartões
 
@@ -58,3 +97,52 @@ Toda resposta JSON inclui `mensagem` (texto para o cliente). Sucesso **não** us
 Movimentações (aporte, resgate, atualização de valor) no recurso do ativo, em pt-BR. Sem `usuario` no payload. Regras em `docs/regras_negocio.md` §12.
 
 Campos do payload em português (`valor`, `data_vencimento`, `usuario` nunca enviado pelo cliente — vem de `request.user`).
+
+---
+
+## Propostas (ainda não implementadas — fechar no PLAN de cada jornada)
+
+Rotas que as telas do protótipo precisam. Nada abaixo existe ainda; o front não usa até o PLAN fechar campos e status. Regras em `docs/regras_negocio.md`; jornadas em `docs/jornadas.md`.
+
+### Parcelas e cartões (J12–J14, J25)
+
+- `GET /despesas/?mes=AAAA-MM` passa a trazer `valor_sua_parte` e o resumo do compartilhamento (J27); `forma_pagamento` ganha `cartao` e `parcelado`
+- `GET /despesas/{id}/parcelas/`; `POST /despesas/{id}/parcelas/pagar-proxima/`
+- `GET /cartoes/{id}/faturas/{AAAA-MM}/` — total, sua parte, de amigos, situação e lançamentos
+- `POST /cartoes/{id}/faturas/{AAAA-MM}/pagar/` e `/desfazer-pagamento/`
+
+### Amigos e despesas compartilhadas (J26, J27)
+
+- `GET /amigos/` — amizades aceitas, com `te_deve`, `voce_deve`, `aguardando`
+- `POST /amigos/convites/` — body: `email` → 200 sempre com a mesma `mensagem` (não revela se a conta existe)
+- `GET /amigos/convites/` — enviados e recebidos; `POST /amigos/convites/{id}/aceitar/`, `/recusar/`, `/cancelar/`
+- `POST /amigos/{id}/remover/`
+- `GET /amigos/{id}/despesas/` — despesas compartilhadas com esse amigo
+- `POST /despesas/` com `compartilhada: true`, `amigos: [id]`, `divisao` (`igual`, `renda`, `valor`, `amigo`) e `partes` (só em `valor`)
+- `POST /despesas/simular-divisao/` — devolve as partes (e percentuais, na renda) sem salvar, para a tela mostrar antes de salvar
+- `GET /compartilhadas/recebidas/` — pedidos para o usuário reconhecer
+- `POST /compartilhadas/{id}/reconhecer/` — body: `categoria`; `POST /compartilhadas/{id}/nao-reconhecer/`
+- `POST /compartilhadas/{id}/lembrar/`
+- `POST /amigos/{id}/acertos/` — body: `valor`, `data`; 400 se passar do devido
+
+### Contas bancárias e importação (J28, J29)
+
+- `GET`/`POST /contas-bancarias/`, `PATCH /contas-bancarias/{id}/`, `POST /contas-bancarias/{id}/excluir/`
+- `GET /importacoes/bancos/` — por banco: formatos suportados (PDF só para os testados)
+- `POST /importacoes/` — multipart: `tipo` (`conta`, `fatura`), `conta_bancaria` ou `cartao`, `periodo_inicio`, `periodo_fim`, `arquivo` → 201 com as linhas lidas e a classificação sugerida (o arquivo não é guardado)
+- `POST /importacoes/{id}/confirmar/` — body: linhas marcadas, com correções e compartilhamento → 201
+- `GET /importacoes/` — histórico
+
+### Objetivos (J15–J17)
+
+- `GET`/`POST /objetivos/`, `PATCH /objetivos/{id}/`, `POST /objetivos/{id}/excluir/` — devolvem guardado, média mensal, progresso e previsão calculados
+- `POST /objetivos/{id}/aportes/` e `/resgates/` — body: `valor`, `data`; 400 acima do saldo disponível (aporte) ou do guardado (resgate)
+- `POST /objetivos/simular/` — body: `renda`, percentuais por objetivo → por objetivo: valor, término, no prazo (não salva)
+- `GET`/`PATCH /objetivos/guardar-todo-mes/` — plano (dia e valor por objetivo)
+- `GET /objetivos/guardar-todo-mes/confirmacoes/?mes=AAAA-MM`; `POST /objetivos/guardar-todo-mes/confirmacoes/{id}/` — body: `situacao`, `valor_enviado`
+
+### Painel inicial (J21)
+
+As preferências (`/auth/usuario/aparencia/` e `/auth/usuario/painel/`) já existem (acima). Falta:
+
+- `GET /painel/?mes=AAAA-MM` — números de todos os quadros do início (resumo, categorias, 6 meses, próximas, objetivos, carteira, faturas, amigos)

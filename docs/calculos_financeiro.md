@@ -1,22 +1,82 @@
 # Cálculos Financeiros
 
+Todos no backend. O front só exibe. Arredondamento: 2 casas, `ROUND_HALF_UP`. Regras: `docs/regras_negocio.md`.
+
+## Despesa que conta para o usuário
+
+Valor que entra nos totais do mês, por despesa:
+
+- despesa só dele: o valor da despesa (ou da parcela do mês);
+- compartilhada, quem lançou, amigo **aguardando reconhecer** ou que **não reconheceu**: conta a parte desse amigo para quem lançou (ou seja, enquanto ninguém reconhece, conta inteira);
+- compartilhada, quem lançou, amigo **reconheceu**: a parte desse amigo **não** conta;
+- compartilhada, o amigo que reconheceu: só a parte dele;
+- compra do amigo no cartão, reconhecida: zero para quem lançou (a compra fica na fatura, não nas despesas).
+
+## Totais do mês
+
+- Total de despesas = soma da "despesa que conta" do mês
+- Despesas pagas = parte paga desse total (à vista conta como paga)
+- Despesas a pagar = total de despesas − despesas pagas
+- Guardado no mês = aportes confirmados nos objetivos − resgates do mês
+- Investido no mês = aportes em investimento marcados para tirar do saldo do mês
+
+Serviço: `apps/financeiro/services/resumo_mes.py` (`GET /resumo-mes/`). Rendas do mês = extras do mês + fixas que começaram até o mês e não foram encerradas antes dele. Despesas do mês = variáveis com data no mês + fixas que começaram até o mês e não foram encerradas antes dele.
+
 ## Saldo Atual
-Rendas - despesas pagas - valores guardados
+Rendas do mês − despesas pagas − guardado no mês − investido no mês
+
+(Não há marca de "renda recebida": a renda do mês conta inteira.)
 
 ## Saldo Previsto
-Rendas totais - despesas futuras
+Rendas do mês − total de despesas − guardado no mês − investido no mês
 
 ## Comprometido
 Parcelas futuras + despesas não pagas
 
+No MVP (sem parcelas): as despesas não pagas do mês. Guardado e investido no mês valem 0 até as Fases 3 e 4.
+
+## Gastos por categoria
+Total por categoria das despesas do mês; percentual = total da categoria / total de despesas × 100, com 1 casa (`ROUND_HALF_UP`); a última categoria fecha 100%. Ordem: maior total primeiro.
+
+## Amigos
+
+- Te deve (por amigo) = partes reconhecidas do amigo − acertos registrados
+- Aguardando reconhecer = partes dos amigos ainda sem resposta
+- Acerto não é renda nem despesa; não entra no saldo
+
+## Divisão de despesa compartilhada
+
+- Partes iguais: `parte = truncar(total / pessoas)`; quem lançou fica com `total − parte × (pessoas − 1)`
+- % da renda: `parte_i = total × renda_i / soma das rendas` (rendas do mês de referência); quem lançou fica com o restante para fechar o total
+- Valor de cada um: quem lançou fica com `total − soma das partes dos amigos` (não pode ser negativo)
+- Compra do amigo: amigo(s) com 100%, em partes iguais
+
+## Parcelas
+
+`parcela = truncar(total / n)`; a última fica com `total − parcela × (n − 1)`.
+
+## Fatura do cartão
+
+- Total da fatura = compras e parcelas do período da fatura − estornos
+- A sua parte = total da fatura − partes de amigos reconhecidas
+- Comprometido do cartão = compras e parcelas não pagas, incluindo futuras
+
+## Objetivos
+
+- Valor guardado = aportes − resgates
+- Média mensal = (alvo − guardado) / meses restantes (do próximo mês até o mês alvo, inclusive)
+- Progresso = guardado / alvo × 100
+- Reserva de emergência (modelo N meses) = gastos fixos atuais × N; personalizada = maior entre (gastos fixos × N) e o valor fixo informado
+- Simulador: valor por objetivo = renda do mês × percentual; meses até terminar = teto(falta / valor)
+
 ## Carteira de investimentos (Fase 4)
 
-Não entra no saldo de caixa. Serviços em `apps/investimentos`.
+Não entra no saldo de caixa (só o aporte marcado para tirar do saldo do mês). Serviços em `apps/investimentos`.
 
 - Resultado do ativo = valor atual − valor aplicado
 - Rentabilidade do ativo = resultado / valor aplicado (0 se aplicado = 0)
 - Patrimônio investido = soma dos valores atuais dos ativos com status `ativo`
 - Rentabilidade da carteira = (total atual − total aplicado) / total aplicado (0 se aplicado = 0)
-- Distribuição % = valor atual do recorte / patrimônio investido
+- Distribuição % = valor atual do recorte (tipo, ativo ou instituição) / patrimônio investido; soma ajustada no último item para fechar 100%
 
-Patrimônio total (se a tela pedir, mesmo serviço ou `financeiro` orquestrando): saldo atual + valores guardados em reserva + patrimônio investido.
+Patrimônio total (se a tela pedir, mesmo serviço ou `financeiro` orquestrando): saldo atual + valores guardados nos objetivos + patrimônio investido.

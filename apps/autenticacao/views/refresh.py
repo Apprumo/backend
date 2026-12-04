@@ -4,11 +4,14 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
-from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.autenticacao.helpers.tokens import tokens_para
+from apps.autenticacao.helpers.autenticacao import (
+    MENSAGEM_SESSAO_ENCERRADA,
+    AutenticacaoJWT,
+)
+from apps.autenticacao.helpers.tokens import sessao_vigente, tokens_para
 from apps.autenticacao.models import Usuario
 from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
 from apps.autenticacao.serializers.refresh import RefreshSerializer
@@ -21,7 +24,7 @@ logger = logging.getLogger(__name__)
 class RefreshViewSet(viewsets.ViewSet, generics.GenericAPIView):
     serializer_class = RefreshSerializer
     permission_classes = [AllowAny]
-    authentication_classes = (JWTAuthentication, SessionAuthentication)
+    authentication_classes = (AutenticacaoJWT, SessionAuthentication)
 
     @extend_schema(
         request=RefreshSerializer,
@@ -52,7 +55,13 @@ class RefreshViewSet(viewsets.ViewSet, generics.GenericAPIView):
                     "Refresh inválido.",
                     status.HTTP_401_UNAUTHORIZED,
                 )
-            tokens = tokens_para(usuario)
+            if not sessao_vigente(antigo, usuario):
+                logger.warning("Refresh de sessão encerrada. id=%s", usuario.pk)
+                return resposta_erro(
+                    MENSAGEM_SESSAO_ENCERRADA,
+                    status.HTTP_401_UNAUTHORIZED,
+                )
+            tokens = tokens_para(usuario, sessao=antigo.get("sessao"))
             logger.info("Refresh concluído. id=%s", usuario.pk)
             return resposta_ok("Token renovado com sucesso.", tokens)
         except TokenError:

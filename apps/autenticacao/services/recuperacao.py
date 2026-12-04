@@ -68,3 +68,30 @@ def enviar_email_recuperacao(usuario, token_composto):
     )
     mensagem.attach_alternative(html, "text/html")
     mensagem.send()
+
+
+def enviar_email_senha_alterada(usuario):
+    """Avisa o dono da conta: se não foi ele, sabe na hora que precisa agir."""
+    link = f"{settings.FRONTEND_URL}/recuperar"
+    nome = escape(usuario.nome)
+    texto = (
+        f"Olá, {usuario.nome}.\n\n"
+        "A senha da sua conta no Apprumo acabou de ser alterada e todas as "
+        "sessões abertas foram encerradas.\n\n"
+        "Se não foi você, redefina a senha agora:\n"
+        f"{link}"
+    )
+    html = (
+        f"<p>Olá, {nome}.</p>"
+        "<p>A senha da sua conta no Apprumo acabou de ser alterada e todas as "
+        "sessões abertas foram encerradas.</p>"
+        f'<p>Se não foi você, <a href="{escape(link)}">redefina a senha agora</a>.</p>'
+    )
+    mensagem = EmailMultiAlternatives(
+        subject="Apprumo — sua senha foi alterada",
+        body=texto,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[usuario.email],
+    )
+    mensagem.attach_alternative(html, "text/html")
+    mensagem.send()

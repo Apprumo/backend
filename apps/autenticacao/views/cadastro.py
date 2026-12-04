@@ -5,8 +5,8 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
 from apps.autenticacao.helpers.tokens import tokens_para
 from apps.autenticacao.serializers.cadastro import CadastroSerializer
 from apps.autenticacao.serializers.cadastro_resposta import CadastroRespostaSerializer
@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 class CadastroViewSet(viewsets.ViewSet, generics.GenericAPIView):
     serializer_class = CadastroSerializer
     permission_classes = [AllowAny]
-    authentication_classes = (JWTAuthentication, SessionAuthentication)
+    authentication_classes = (AutenticacaoJWT, SessionAuthentication)
 
     @extend_schema(
         request=CadastroSerializer,

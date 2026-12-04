@@ -14,6 +14,9 @@ class Usuario(ModeloPadrao, AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(unique=True)
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    # Sobe a cada encerramento geral de sessões (redefinir senha, excluir conta).
+    # Todo JWT carrega a versão em que foi emitido; versão antiga é recusada na hora.
+    versao_sessao = models.PositiveIntegerField(default=0, editable=False)
 
     objects = GerenciadorUsuario()
     todos = GerenciadorUsuarioTodos()

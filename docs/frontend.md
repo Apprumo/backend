@@ -8,7 +8,7 @@ Alvo: **Angular 22** (estável em 2026-09: 22.1.x), TypeScript, standalone + sig
 
 Pode: telas, rotas, formulários, chamar `/api/v1/`, formatar dinheiro para exibir.
 
-Não pode: calcular saldo, reserva, parcela, aporte **ou carteira**; enviar `usuario_id`; guardar senha ou secret; inventar endpoint. Demonstrativo de investimentos vem pronto da API (`GET /investimentos/demonstrativo/`).
+Não pode: calcular saldo, reserva, parcela, aporte, **partes de despesa compartilhada, fatura ou carteira**; enviar `usuario_id`; guardar senha ou secret; inventar endpoint. Demonstrativo de investimentos vem pronto da API (`GET /investimentos/demonstrativo/`).
 
 Formatação (só apresentação):
 
@@ -25,81 +25,46 @@ Pastas e arquivos em **pt-BR** (kebab-case). Exceções só da CLI Angular (`app
 ```text
 src/
 ├── index.html
-├── styles.css              # importa tokens + reset
+├── styles.css              # Tailwind + preset Spartan; importa os tokens
 ├── estilos/
-│   ├── tokens.css          # única fonte de cor/fonte/espaço
-│   └── tema-material.css   # mapeia tokens → Angular Material
+│   └── tokens.css          # única fonte de cor/fonte/espaço
 └── app/
     ├── app.ts
     ├── app.routes.ts
     ├── nucleo/             # interceptor JWT, auth guard, http
-    ├── compartilhado/      # pipe dinheiro, botão, layout
+    ├── compartilhado/      # pipe dinheiro, layout, ui/ (Helm do Spartan)
     └── funcionalidades/
         ├── autenticacao/
         ├── financeiro/     # despesas, rendas, categorias
         ├── cartoes/
-        ├── objetivos/
-        ├── reservas/
-        └── investimentos/  # carteira / demonstrativo (Fase 4)
+        ├── inicio/         # painel personalizável (J21)
+        ├── objetivos/      # objetivos, reserva, simulador, guardar todo mês
+        ├── investimentos/  # carteira / demonstrativo (Fase 4)
+        ├── amigos/         # amigos, pedidos, acertos (J26, J27)
+        ├── contas/         # contas bancárias (J28)
+        └── importacao/     # importar extrato e fatura (J29)
 ```
 
 Uma pasta de funcionalidade = uma fatia do `docs/arquitetura.md`. Sem “god module”. Componentes standalone; estado com signals; HTTP em serviços por funcionalidade (`despesa.service.ts`), nunca na tela.
 
-Rotas em português: `/entrar`, `/cadastro`, `/recuperar`, `/inicio`, `/despesas`, `/rendas`, `/categorias`, `/conta`, `/cartoes`, `/objetivos`, `/investimentos` (Fase 4). Mapa completo (o que cada tela chama, campos, estados): `docs/jornadas.md`.
+Rotas em português: `/entrar`, `/cadastro`, `/recuperar`, `/inicio`, `/despesas`, `/rendas`, `/categorias`, `/conta`, `/conta/aparencia`, `/cartoes`, `/contas`, `/amigos`, `/objetivos`, `/investimentos`, `/importar`. Mapa completo (o que cada tela chama, campos, estados): `docs/jornadas.md`.
 
 ## Design system (tokens)
 
-Nenhum componente usa hex/fonte soltos. Só `var(--apprumo-*)`.
+Fonte da verdade: `src/estilos/tokens.css` **no repositório do frontend**. Este doc não repete valores, para não ficar desatualizado.
 
-Paleta pensada para finanças pessoais: leitura de números, confiança, contraste WCAG AA.
-
-### Cor
-
-| Token | Uso | Valor |
-|---|---|---|
-| `--apprumo-cor-fundo` | Página | `#F4F6F3` |
-| `--apprumo-cor-superficie` | Cards, sheets | `#FFFFFF` |
-| `--apprumo-cor-texto` | Título e corpo | `#1A2420` |
-| `--apprumo-cor-texto-suave` | Hint, labels | `#5A6B64` |
-| `--apprumo-cor-primaria` | Ação principal, nav ativa | `#1B6B4A` |
-| `--apprumo-cor-primaria-hover` | Hover do primário | `#15583C` |
-| `--apprumo-cor-primaria-fraca` | Chip, fundo de destaque | `#E3F2EB` |
-| `--apprumo-cor-acento` | Detalhe (não para texto longo) | `#B8862A` |
-| `--apprumo-cor-borda` | Divisórias | `#D7DFDA` |
-| `--apprumo-cor-sucesso` | Pago, positivo | `#1B6B4A` |
-| `--apprumo-cor-perigo` | Erro, despesa crítica | `#B42318` |
-| `--apprumo-cor-aviso` | Pendente | `#B54708` |
-
-Não inventar terceira cor de marca. Sem gradiente no MVP.
-
-### Tipografia
-
-Uma família só: **DM Sans** (Google Fonts), com números tabulares para dinheiro.
-
-| Token | Uso | Valor |
-|---|---|---|
-| `--apprumo-fonte` | Tudo | `"DM Sans", "Segoe UI", sans-serif` |
-| `--apprumo-fonte-tamanho-xs` | Caption | `0.75rem` |
-| `--apprumo-fonte-tamanho-sm` | Label | `0.875rem` |
-| `--apprumo-fonte-tamanho-md` | Corpo | `1rem` |
-| `--apprumo-fonte-tamanho-lg` | Título de seção | `1.25rem` |
-| `--apprumo-fonte-tamanho-xl` | Título de página | `1.75rem` |
-| `--apprumo-fonte-peso-regular` | Corpo | `400` |
-| `--apprumo-fonte-peso-medio` | Botão, label | `500` |
-| `--apprumo-fonte-peso-forte` | Título, saldo | `700` |
-
-Em valores monetários: `font-variant-numeric: tabular-nums`.
-
-### Espaço, raio, sombra
-
-Escala de 4px: `--apprumo-espaco-1` = `0.25rem` … `--apprumo-espaco-8` = `2rem`.
-
-- Raio padrão: `--apprumo-raio` = `0.75rem` (cards e inputs).
-- Sombra: uma só, suave (`0 1px 3px rgb(26 36 32 / 8%)`). Sem neon.
+- Paleta azul em `oklch`, nos nomes do Spartan (`--primary`, `--background`…) e nos aliases `--apprumo-*`.
+- Uma família de fonte: **DM Sans**, com números tabulares em dinheiro (classe `apprumo-dinheiro`).
+- Escala de espaço de 4px (`--apprumo-espaco-1` … `--apprumo-espaco-8`), um raio (`--apprumo-raio`) e uma sombra suave.
+- Nenhum componente usa hex ou fonte soltos: só `var(--apprumo-*)` ou classes semânticas do Tailwind (`bg-primary`, `text-muted-foreground`).
+- Sem gradiente (exceto o preenchimento dos gráficos de pizza/rosca). Modo escuro, paletas e paleta personalizada só pela J22 (`docs/jornadas.md`; regras em `docs/regras_negocio.md` §14). Sucesso, perigo e aviso não mudam com o tema.
+- Paleta: cada tema define `--primary` e os tons derivados, e **7 cores de gráfico** (`--chart-1` a `--chart-7`). Menu ativo, botões, etiquetas, cabeçalho de tabela, barras de progresso e todos os gráficos usam esses tokens, para a paleta valer no app inteiro.
+- Etiquetas: situação na coluna própria é pílula; observação abaixo de uma descrição usa cantos arredondados não circulares (raio pequeno).
+- Ações são botões (inclusive "Voltar"); linha de tabela clicável tem hover. Referência visual: protótipo "Apprumo — apresentação do produto" (https://claude.ai/artifact/2ePHjuC2MBYcfvTJvSRGZy).
 
 ### Componentes
 
-Angular Material **tematizado com estes tokens** (botão, campo, tabela, dialog). Não misturar outro kit (Bootstrap, ng-bootstrap, PrimeNG) no MVP.
+**Spartan** (`@spartan-ng`): Helm (componentes copiados pela CLI em `compartilhado/ui/`) + Brain (primitivos) + Tailwind, tematizado pelos tokens. Não usar Angular Material nem misturar outro kit (Bootstrap, ng-bootstrap, PrimeNG).
 
 ## Harness de IA (no repo do front)
 

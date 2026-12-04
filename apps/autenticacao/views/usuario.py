@@ -6,8 +6,8 @@ from rest_framework import generics, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
 from apps.autenticacao.helpers.tokens import invalidar_tokens
 from apps.autenticacao.serializers.mensagem import MensagemSerializer
 from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 class UsuarioViewSet(viewsets.ViewSet, generics.GenericAPIView):
     serializer_class = UsuarioSerializer
     permission_classes = [IsAuthenticated]
-    authentication_classes = (JWTAuthentication, SessionAuthentication)
+    authentication_classes = (AutenticacaoJWT, SessionAuthentication)
 
     @extend_schema(
         responses={200: UsuarioSerializer, 401: MensagemErroSerializer},

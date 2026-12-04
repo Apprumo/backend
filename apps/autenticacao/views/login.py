@@ -4,10 +4,9 @@ from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status, viewsets
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from apps.autenticacao.helpers.limite import LimiteLoginPorEmail, LimiteLoginPorIp
 from apps.autenticacao.helpers.tokens import tokens_para
 from apps.autenticacao.models import Usuario
 from apps.autenticacao.serializers.login import LoginSerializer
@@ -21,7 +20,9 @@ logger = logging.getLogger(__name__)
 class LoginViewSet(viewsets.ViewSet, generics.GenericAPIView):
     serializer_class = LoginSerializer
     permission_classes = [AllowAny]
-    authentication_classes = (JWTAuthentication, SessionAuthentication)
+    # Login não autentica ninguém pelo header: evita pular limite com token de outra conta.
+    authentication_classes = ()
+    throttle_classes = [LimiteLoginPorIp, LimiteLoginPorEmail]
 
     @extend_schema(
         request=LoginSerializer,
@@ -45,7 +46,7 @@ class LoginViewSet(viewsets.ViewSet, generics.GenericAPIView):
         senha = serializer.validated_data["senha"]
         usuario = Usuario.objects.filter(email__iexact=email).first()
         if usuario is None or not check_password(senha, usuario.password):
-            logger.warning("Login recusado. email=%s", email)
+            logger.warning("Login recusado.")
             return resposta_erro(
                 "E-mail ou senha inválidos.",
                 status.HTTP_401_UNAUTHORIZED,

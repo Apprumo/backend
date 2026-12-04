@@ -1,0 +1,278 @@
+import logging
+
+from django.db import transaction
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from rest_framework import generics, serializers, status, viewsets
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
+
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
+from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
+from apps.comum.helpers.resposta import resposta_erro, resposta_ok
+from apps.financeiro.enums.forma_pagamento import FormaPagamento
+from apps.financeiro.enums.repeticao import Repeticao
+from apps.financeiro.helpers.despesas import (
+    buscar_despesa,
+    buscar_pagamento,
+    mes_padrao,
+)
+from apps.financeiro.helpers.mes import (
+    formatar_mes,
+    mes_atual,
+    mes_da_requisicao,
+    primeiro_dia,
+)
+from apps.financeiro.helpers.rotas import UUID_REGEX
+from apps.financeiro.models import PagamentoDespesa
+from apps.financeiro.serializers.despesas import DespesaSerializer
+from apps.financeiro.serializers.despesas_do_mes import DespesaDoMesSerializer
+from apps.financeiro.serializers.mensagem import MensagemFinanceiroSerializer
+from apps.financeiro.serializers.mes import MesSerializer
+from apps.financeiro.services.despesas_do_mes import (
+    despesas_do_mes,
+    ocorre_no_mes,
+    ocorrencia,
+)
+
+logger = logging.getLogger(__name__)
+
+MENSAGEM_NAO_ENCONTRADA = "Despesa não encontrada."
+MENSAGEM_MES_INVALIDO = "Mês inválido. Use AAAA-MM."
+PARAMETRO_MES = OpenApiParameter(
+    "mes",
+    str,
+    description="Mês no formato AAAA-MM. Sem ele, o mês atual.",
+)
+
+
+class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
+    serializer_class = DespesaSerializer
+    permission_classes = [IsAuthenticated]
+    authentication_classes = (AutenticacaoJWT, SessionAuthentication)
+    lookup_value_regex = UUID_REGEX
+
+    @extend_schema(
+        parameters=[PARAMETRO_MES],
+        responses={
+            200: inline_serializer(
+                "ListaDespesasDoMes",
+                {
+                    "mensagem": serializers.CharField(),
+                    "mes": serializers.CharField(),
+                    "despesas": DespesaDoMesSerializer(many=True),
+                },
+            ),
+            400: MensagemErroSerializer,
+        },
+    )
+    def list(self, request):
+        mes = mes_da_requisicao(request)
+        if mes is None:
+            return resposta_erro(MENSAGEM_MES_INVALIDO, status.HTTP_400_BAD_REQUEST)
+        ocorrencias = despesas_do_mes(request.user, mes)
+        logger.info("Despesas do mês listadas. usuario=%s", request.user.pk)
+        return resposta_ok(
+            "Despesas obtidas com sucesso.",
+            {
+                "mes": formatar_mes(mes),
+                "despesas": DespesaDoMesSerializer(ocorrencias, many=True).data,
+            },
+        )
+
+    @extend_schema(
+        request=DespesaSerializer,
+        responses={201: DespesaSerializer, 400: MensagemErroSerializer},
+    )
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            logger.warning("Despesa recusada. campos=%s", list(serializer.errors))
+            return resposta_erro(
+                "Dados inválidos.",
+                status.HTTP_400_BAD_REQUEST,
+                serializer.errors,
+            )
+        despesa = serializer.save(usuario=request.user, criado_por=request.user)
+        logger.info("Despesa criada. id=%s", despesa.pk)
+        return resposta_ok(
+            "Despesa registrada.",
+            dict(serializer.data),
+            status=status.HTTP_201_CREATED,
+        )
+
+    @extend_schema(responses={200: DespesaSerializer, 404: MensagemErroSerializer})
+    def retrieve(self, request, pk=None):
+        despesa = buscar_despesa(request.user, pk)
+        if despesa is None:
+            logger.warning("Despesa não encontrada. id=%s", pk)
+            return resposta_erro(MENSAGEM_NAO_ENCONTRADA, status.HTTP_404_NOT_FOUND)
+        return resposta_ok(
+            "Despesa obtida com sucesso.",
+            dict(self.get_serializer(despesa).data),
+        )
+
+    @extend_schema(
+        request=DespesaSerializer,
+        responses={
+            200: DespesaSerializer,
+            400: MensagemErroSerializer,
+            404: MensagemErroSerializer,
+        },
+    )
+    def partial_update(self, request, pk=None):
+        despesa = buscar_despesa(request.user, pk)
+        if despesa is None:
+            logger.warning("Despesa não encontrada. id=%s", pk)
+            return resposta_erro(MENSAGEM_NAO_ENCONTRADA, status.HTTP_404_NOT_FOUND)
+        serializer = self.get_serializer(despesa, data=request.data, partial=True)
+        if not serializer.is_valid():
+            logger.warning(
+                "Edição de despesa recusada. campos=%s", list(serializer.errors)
+            )
+            return resposta_erro(
+                "Dados inválidos.",
+                status.HTTP_400_BAD_REQUEST,
+                serializer.errors,
+            )
+        extras = {"atualizado_por": request.user}
+        if serializer.validated_data.get("repeticao") == Repeticao.VARIAVEL:
+            extras["encerrada_em"] = None
+        serializer.save(**extras)
+        logger.info("Despesa editada. id=%s", despesa.pk)
+        return resposta_ok("Despesa atualizada.", dict(serializer.data))
+
+    @extend_schema(
+        responses={200: MensagemFinanceiroSerializer, 404: MensagemErroSerializer},
+    )
+    def destroy(self, request, pk=None):
+        despesa = buscar_despesa(request.user, pk)
+        if despesa is None:
+            logger.warning("Despesa não encontrada. id=%s", pk)
+            return resposta_erro(MENSAGEM_NAO_ENCONTRADA, status.HTTP_404_NOT_FOUND)
+        despesa.excluir_logicamente(por=request.user)
+        logger.info("Despesa excluída logicamente. id=%s", despesa.pk)
+        return resposta_ok("Despesa excluída.")
+
+    @extend_schema(
+        request=MesSerializer,
+        responses={
+            200: DespesaDoMesSerializer,
+            400: MensagemErroSerializer,
+            404: MensagemErroSerializer,
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="pagar")
+    def pagar(self, request, pk=None):
+        despesa = buscar_despesa(request.user, pk)
+        if despesa is None:
+            logger.warning("Despesa não encontrada. id=%s", pk)
+            return resposta_erro(MENSAGEM_NAO_ENCONTRADA, status.HTTP_404_NOT_FOUND)
+        if despesa.forma_pagamento == FormaPagamento.A_VISTA:
+            return resposta_erro(
+                "Despesa à vista já nasce paga.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        corpo = MesSerializer(data=request.data)
+        if not corpo.is_valid():
+            return resposta_erro(
+                "Dados inválidos.",
+                status.HTTP_400_BAD_REQUEST,
+                corpo.errors,
+            )
+        mes = mes_padrao(despesa, corpo.validated_data.get("mes"))
+        if not ocorre_no_mes(despesa, mes):
+            return resposta_erro(
+                "Esta despesa não vale nesse mês.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        with transaction.atomic():
+            if buscar_pagamento(despesa, mes) is None:
+                PagamentoDespesa.objects.create(
+                    despesa=despesa,
+                    mes_referencia=mes,
+                    criado_por=request.user,
+                )
+        logger.info("Despesa marcada como paga. id=%s", despesa.pk)
+        dados = DespesaDoMesSerializer(ocorrencia(despesa, mes)).data
+        return resposta_ok("Despesa marcada como paga.", dict(dados))
+
+    @extend_schema(
+        request=MesSerializer,
+        responses={
+            200: DespesaDoMesSerializer,
+            400: MensagemErroSerializer,
+            404: MensagemErroSerializer,
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="desfazer-pagamento")
+    def desfazer_pagamento(self, request, pk=None):
+        despesa = buscar_despesa(request.user, pk)
+        if despesa is None:
+            logger.warning("Despesa não encontrada. id=%s", pk)
+            return resposta_erro(MENSAGEM_NAO_ENCONTRADA, status.HTTP_404_NOT_FOUND)
+        if despesa.forma_pagamento == FormaPagamento.A_VISTA:
+            return resposta_erro(
+                "Despesa à vista é sempre paga.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        corpo = MesSerializer(data=request.data)
+        if not corpo.is_valid():
+            return resposta_erro(
+                "Dados inválidos.",
+                status.HTTP_400_BAD_REQUEST,
+                corpo.errors,
+            )
+        mes = mes_padrao(despesa, corpo.validated_data.get("mes"))
+        if not ocorre_no_mes(despesa, mes):
+            return resposta_erro(
+                "Esta despesa não vale nesse mês.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        pagamento = buscar_pagamento(despesa, mes)
+        if pagamento is not None:
+            pagamento.excluir_logicamente(por=request.user)
+        logger.info("Marca de paga removida. id=%s", despesa.pk)
+        dados = DespesaDoMesSerializer(ocorrencia(despesa, mes)).data
+        return resposta_ok("Marca de paga removida.", dict(dados))
+
+    @extend_schema(
+        request=MesSerializer,
+        responses={
+            200: DespesaSerializer,
+            400: MensagemErroSerializer,
+            404: MensagemErroSerializer,
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="encerrar")
+    def encerrar(self, request, pk=None):
+        despesa = buscar_despesa(request.user, pk)
+        if despesa is None:
+            logger.warning("Despesa não encontrada. id=%s", pk)
+            return resposta_erro(MENSAGEM_NAO_ENCONTRADA, status.HTTP_404_NOT_FOUND)
+        if despesa.repeticao != Repeticao.FIXA:
+            return resposta_erro(
+                "Só despesa fixa pode ser encerrada.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        corpo = MesSerializer(data=request.data)
+        if not corpo.is_valid():
+            return resposta_erro(
+                "Dados inválidos.",
+                status.HTTP_400_BAD_REQUEST,
+                corpo.errors,
+            )
+        mes = corpo.validated_data.get("mes") or mes_atual()
+        if mes < primeiro_dia(despesa.data):
+            return resposta_erro(
+                "O último mês não pode ser antes do primeiro.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        despesa.encerrada_em = mes
+        despesa.atualizado_por = request.user
+        despesa.save(update_fields=["encerrada_em", "atualizado_por"])
+        logger.info("Despesa fixa encerrada. id=%s", despesa.pk)
+        return resposta_ok(
+            "Despesa fixa encerrada.",
+            dict(self.get_serializer(despesa).data),
+        )

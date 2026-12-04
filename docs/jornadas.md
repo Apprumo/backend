@@ -15,7 +15,9 @@ Prefixo da API: `/api/v1/`. Toda resposta JSON traz `mensagem` além do status (
 | Selo | Significado |
 |---|---|
 | **Pronto no backend** | Endpoint e campos já existem; o Angular pode implementar a jornada |
+| **Pronto (API e telas)** | Endpoint, campos e telas do Angular já existem |
 | **Contrato parcial** | Rota listada em `docs/api_rest.md`, mas campos/verbos ainda não estão fechados |
+| **Só frontend** | Não envolve API; só o repositório Angular |
 | **Só domínio** | Existe em regras/modelagem; **não** há contrato HTTP completo — não implementar tela “de verdade” |
 
 Rotas com `/` (ex.: `/entrar`) são do **Angular**. Rotas com `/auth/` ou `/despesas/` são da **API**.
@@ -31,24 +33,34 @@ Rotas com `/` (ex.: `/entrar`) são do **Angular**. Rotas com `/auth/` ou `/desp
 | J3 | Recuperar senha | MVP | Pronto no backend | `/recuperar`, `/recuperar/nova` |
 | J4 | Sessão (renovar, sair) | MVP | Pronto no backend | (interceptor + layout) |
 | J5 | Conta (ver / excluir) | MVP | Pronto no backend | `/conta` |
-| J6 | Categorias | MVP | Contrato parcial | `/categorias` |
-| J7 | Registrar despesa à vista | MVP | Contrato parcial | `/despesas`, `/despesas/nova` |
-| J8 | Marcar despesa paga | MVP | Só domínio | `/despesas` |
-| J9 | Registrar renda | MVP | Contrato parcial | `/rendas`, `/rendas/nova` |
-| J10 | Ver saldo do mês | MVP | Só domínio | `/inicio` |
-| J11 | Cadastrar cartão | Fase 2 | Contrato parcial | `/cartoes`, `/cartoes/novo` |
+| J6 | Categorias | MVP | Pronto (API e telas) | `/categorias` |
+| J7 | Registrar despesa (à vista, conta a pagar) | MVP | Pronto (API e telas) | `/despesas`, `/despesas/nova`, `/despesas/:id` |
+| J8 | Marcar paga / tirar a marca | MVP | Pronto (API e telas) | `/despesas` |
+| J9 | Registrar renda | MVP | Pronto (API e telas) | `/rendas`, `/rendas/nova`, `/rendas/:id` |
+| J10 | Ver saldo do mês | MVP | Pronto (API e telas) | `/inicio` |
+| J11 | Cadastrar cartão | Fase 2 | Contrato parcial | `/cartoes`, `/cartoes/novo`, `/cartoes/:id/editar` |
 | J12 | Despesa no cartão | Fase 2 | Só domínio | `/despesas/nova` |
 | J13 | Parcelar despesa | Fase 2 | Só domínio | `/despesas/nova` |
-| J14 | Pagar parcela | Fase 2 | Só domínio | `/despesas/:id` |
-| J15 | Objetivo (cofrinho) e aporte | Fase 3 | Só domínio | `/objetivos` |
-| J16 | Planejamento e aporte necessário | Fase 3 | Só domínio | `/planejamentos` |
-| J17 | Reserva de emergência | Fase 3 | Só domínio | `/reservas` |
+| J14 | Pagar parcela | Fase 2 | Só domínio | `/despesas/:id/parcelas` |
+| J15 | Objetivo e aporte | Fase 3 | Só domínio | `/objetivos`, `/objetivos/novo`, `/objetivos/:id` |
+| J16 | Reserva de emergência | Fase 3 | Só domínio | `/objetivos/reserva` |
+| J17 | Simulador e guardar todo mês | Fase 3 | Só domínio | `/objetivos` (abas) |
 | J18 | Cadastrar ativo | Fase 4 | Contrato parcial | `/investimentos`, `/investimentos/novo` |
 | J19 | Movimentar ativo | Fase 4 | Só domínio | `/investimentos/:id` |
 | J20 | Demonstrativo da carteira | Fase 4 | Contrato parcial | `/investimentos` |
-| J21 | Dashboard | Fase 4 | Só domínio | `/inicio` |
+| J21 | Painel inicial personalizável | Fase 4 | Contrato parcial (preferência pronta; números do painel não) | `/inicio` |
+| J22 | Personalizar aparência | Transversal | Pronto (API e telas) | `/conta/aparencia` |
+| J23 | Instalar o app (PC, Android, iPhone) | Transversal | Só frontend | (todas) |
+| J24 | Acesso rápido (biometria / senha do celular) | Transversal | Só domínio | `/entrar`, `/conta` |
+| J25 | Fatura do cartão | Fase 2 | Só domínio | `/cartoes/:id` |
+| J26 | Amigos | Fase 5 | Só domínio | `/amigos` |
+| J27 | Despesa compartilhada e acertos | Fase 5 | Só domínio | `/despesas/nova`, `/despesas/:id`, `/amigos` |
+| J28 | Contas bancárias | Fase 5 | Só domínio | `/contas`, `/contas/nova`, `/contas/:id/editar` |
+| J29 | Importar extrato ou fatura | Fase 5 | Só domínio | `/importar`, `/importar/revisar` |
 
-Fora do roadmap atual (não desenhar tela agora): divisão de despesas entre usuários (`docs/regras_negocio.md` §7), importação de fatura PDF (§13).
+Referência visual de todas as telas: protótipo "Apprumo — apresentação do produto" (https://claude.ai/artifact/2ePHjuC2MBYcfvTJvSRGZy). O protótipo usa dados de exemplo; regra e cálculo valem o que está aqui e em `docs/regras_negocio.md`.
+
+Fora do roadmap atual (não desenhar tela agora): uso sem internet com sincronização (§15).
 
 ---
 
@@ -58,15 +70,37 @@ Depois de J1 ou J2, o usuário entra no layout logado.
 
 **Pasta Angular:** `funcionalidades/` + `nucleo/` + `compartilhado/` (`docs/frontend.md`).
 
-**Guard:** rota autenticada exige `access`. Sem token → `/entrar`.
+**Guard:** rota autenticada exige `access`. Sem token → `/entrar` (no celular, `/boas-vindas`).
 
 **Interceptor:** `Authorization: Bearer <access>`. HTTP 401 → J4 (renovar). Se o refresh falhar → limpar tokens → `/entrar`.
 
-**Nav (MVP visível):** Início, Despesas, Rendas, Categorias, Conta. **Nav (desabilitada até a fase):** Cartões (2), Objetivos / Planejamentos / Reservas (3), Investimentos (4).
+**Nav (ordem final):** Início, Despesas, Rendas, Categorias, Cartões, Contas bancárias, Amigos, Objetivos, Investimentos, Importar extrato; separado: Minha conta, Aparência, Sair. Itens de fases ainda não entregues ficam desabilitados.
+
+**Padrões de tela (todas):**
+
+- Ação é sempre **botão** (inclusive "Voltar para …"). Nada de texto clicável que leva para outra tela.
+- Linha de tabela que abre detalhe muda de fundo no hover e leva o cursor de mão; a linha inteira é clicável e tem também o botão "Editar" com ícone de lápis.
+- Telas por mês (início, despesas, rendas, cartão) têm o **seletor de mês**: ‹ mês › e um calendário de mês/ano. Abre no mês atual. Mês sem dados mostra o estado vazio com as ações de lançar ou importar.
+- Criar categoria, adicionar amigo, corrigir linha importada, registrar acerto e confirmar exclusão abrem **modal**.
+- Datas: campo de calendário que também aceita digitar. Mês de referência: seletor de mês e ano.
+- Observação curta abaixo da descrição (ex.: situação do compartilhamento) é uma etiqueta com **cantos arredondados, não circular** (raio pequeno, ~6 px). Situação na coluna própria continua como etiqueta arredondada.
+
+**Celular (PWA, J23):** mesmas telas, mesmas ações e mesmas regras do computador, com navegação de app:
+
+- **Barra de abas fixa embaixo:** Início · Despesas · **+** · Cartões · Objetivos. A aba da tela atual fica destacada.
+- **+** abre uma folha de baixo para cima com: Nova despesa, Nova renda, Importar extrato, Novo objetivo e Cancelar (fecha também tocando fora).
+- **☰ (três barras, no canto superior esquerdo)** abre a gaveta de **módulos** pela esquerda: Dia a dia (Início, Despesas, Rendas, Categorias, Cartões, Contas bancárias, Importar extrato), Planejar (Objetivos, Investimentos), Pessoas (Amigos, com o número de pedidos). O módulo atual fica destacado. Fecha no X ou tocando fora.
+- **Foto do perfil (canto superior direito)** abre o painel de **perfil e configurações** pela direita, sem módulos: nome e e-mail; Personalização (Aparência, Personalizar início, que abre o início já no modo de personalizar); Conta e segurança (Dados da conta, Senha e acesso rápido, Instalar o app); Sair.
+- **Barra do topo:** nas telas principais, ☰ + logo à esquerda; sino de avisos (pedidos de amigos) e foto do perfil à direita. Nas telas internas, só "‹ <tela anterior>"; o botão "Voltar para …" do computador vira essa seta.
+- Tabelas viram lista de cartões; colunas numéricas levam o nome da coluna antes do valor. Modais abrem de baixo para cima. Área de toque mínima de 44 px.
+- **Porta de entrada:** quem abre o app sem sessão vê **Boas-vindas** (Entrar, Criar conta grátis, Esqueci a senha). Entrar e Criar conta têm "‹ Voltar" para as boas-vindas; Sair (no painel do perfil) leva para Entrar.
+- Início no celular: ver J21.
 
 **Header:** `nome` de `GET /auth/usuario/` (J5). Ação Sair dispara J4.
 
-**Home autenticada hoje:** se J10 ainda não existir, `/inicio` é um placeholder (“em breve: despesas e saldo”), não uma tela de números inventados.
+**Home autenticada hoje:** `/inicio` mostra o resumo do mês de `GET /resumo-mes/` (J10). Painel personalizável (J21) ainda não.
+
+**Entregue no código (MVP):** barra lateral com os módulos (computador) e gaveta pelo ☰ (celular); foto do perfil abre o painel de perfil (Aparência, Dados da conta, Sair); abas Início · Despesas · + · Cartões · Objetivos (Cartões e Objetivos abrem "em breve"); a folha do + tem Nova despesa, Nova renda e Nova categoria (Importar extrato e Novo objetivo entram com as fases deles); boas-vindas no celular. Ainda não: sino de avisos, "‹ Voltar" nas telas de entrar e cadastro.
 
 ---
 
@@ -234,6 +268,14 @@ Não é uma tela própria. Vive no interceptor e no botão Sair do layout.
 
 401 `{"mensagem": "Refresh inválido ou expirado."}` (ou `"Refresh inválido."`) → limpar storage → `/entrar`.
 
+### Expiração por inatividade (§2.3)
+
+- **Implementado.** `access` dura **5 min** e `refresh` **30 min**. Como já existe rotação, cada renovação devolve um `refresh` novo com mais 30 min. Resultado: a sessão cai entre 25 e 30 min depois da última chamada à API.
+- O Angular renova o `access` enquanto o app estiver em uso (no 401 o interceptor chama `/auth/refresh/`, como já faz).
+- Tokens ficam em `localStorage` (antes: `sessionStorage`), para sobreviver a fechar e reabrir o app (principalmente no iPhone). Com janela de 30 min, o risco de um token esquecido no aparelho fica pequeno.
+- Sessão expirada → `/entrar`, já oferecendo o acesso rápido (J24) se o dispositivo tiver.
+- Configuração em `SIMPLE_JWT` (`config/settings.py`); tokens no `ServicoAuth` do frontend.
+
 ### Sair
 
 | Método | Rota | Body | Resposta |
@@ -277,13 +319,13 @@ App backend: `apps/financeiro/`. Pasta Angular: `funcionalidades/financeiro/`.
 
 `docs/api_rest.md` hoje só lista `GET`/`POST` de categorias, despesas e rendas **sem campos**. Abaixo: o que o domínio já exige (`docs/regras_negocio.md`, `docs/modelagem_de_dados.md`) e o que **não** pode ir para o front até o PLAN fechar o contrato.
 
-Isolamento: listagens só do `request.user`. Exceção futura: despesa compartilhada (não é MVP).
+Isolamento: listagens só do `request.user`. Exceção: despesa compartilhada entre amigos (J27, `docs/permissoes.md`).
 
 ---
 
 ## J6 — Categorias
 
-**Selo:** contrato parcial.
+**Selo:** pronto (API e telas). Contrato: `docs/api_rest.md` § Categorias.
 
 **Objetivo:** ter categorias próprias para classificar despesas. Toda despesa **obriga** categoria (`docs/regras_negocio.md` §3). Por isso esta jornada vem **antes** de J7.
 
@@ -301,6 +343,9 @@ Isolamento: listagens só do `request.user`. Exceção futura: despesa compartil
 |---|---|---|
 | `/categorias` | Lista das categorias do usuário | Nova categoria |
 | `/categorias` (vazio) | “Nenhuma categoria. Crie uma para lançar despesas.” | Criar |
+| modal "Nova categoria" | Nome | Criar; cancelar |
+
+A categoria também pode ser criada no formulário da despesa: a última opção da lista é "+ Adicionar nova categoria…", que abre o mesmo modal e já seleciona a nova categoria.
 
 ### Endpoints (listados)
 
@@ -308,12 +353,11 @@ Isolamento: listagens só do `request.user`. Exceção futura: despesa compartil
 |---|---|---|
 | `GET` | `/categorias/` | Bearer |
 | `POST` | `/categorias/` | Bearer |
+| `GET`/`PATCH`/`DELETE` | `/categorias/{id}/` | Bearer |
 
-### Campos (domínio — fechar no PLAN / `api_rest.md`)
+### Campos
 
-Modelagem ainda **não** descreve a entidade Categoria. O PLAN precisa fechar pelo menos um identificador visível (ex.: nome). Sem limite financeiro. Sem `usuario` no body.
-
-CRUD além de listar/criar (`GET` detalhe, `PATCH`, exclusão lógica) **não** está no contrato.
+`nome` (até 80, único por usuário sem diferenciar maiúsculas). Sem limite financeiro. Sem `usuario` no body. Excluir é lógico e é recusado (400) se houver despesas na categoria. Renomear é na própria lista.
 
 ### Fora desta jornada
 
@@ -321,13 +365,13 @@ Orçamento por categoria, cores, categorias globais do sistema.
 
 ---
 
-## J7 — Registrar despesa à vista
+## J7 — Registrar despesa
 
-**Selo:** contrato parcial.
+**Selo:** pronto (API e telas) para à vista e conta a pagar. Contrato: `docs/api_rest.md` § Despesas.
 
-**Objetivo:** lançar uma despesa do próprio usuário, com categoria, valor e vencimento.
+**Objetivo:** lançar uma despesa do próprio usuário, com forma de pagamento, categoria, valor e data. Ver e editar as do mês.
 
-**Pré-condição:** autenticado; pelo menos uma categoria (J6). **Não** inclui cartão nem parcelamento (J12, J13).
+**Pré-condição:** autenticado; pelo menos uma categoria (J6, ou criada no próprio formulário). Cartão e parcelado: J12, J13. Compartilhar: J27.
 
 ### Fluxo (`docs/fluxos_financeiros.md`)
 
@@ -337,57 +381,60 @@ Usuário cria despesa → validação no backend → salva → backend recalcula
 
 | Rota | O que mostra | Ações |
 |---|---|---|
-| `/despesas` | Lista do período (mês); valor, vencimento, categoria, status, tipo | Nova; abrir detalhe (quando o contrato tiver `GET /despesas/{id}/`) |
-| `/despesas` (vazio) | “Nenhuma despesa neste mês.” | Nova despesa |
-| `/despesas/nova` | Formulário | Salvar → volta à lista |
+| `/despesas` | Seletor de mês; totais (total do mês na sua parte, já pagas, a pagar, amigos te devem); filtros Todas / A pagar / Pagas / Compartilhadas; tabela: descrição (com etiqueta do compartilhamento), categoria, data, forma, valor (e "sua parte"), situação | Importar extrato; nova despesa; marcar paga / tirar a marca (J8); editar |
+| `/despesas` (mês vazio) | “Nenhum lançamento em <mês>.” | Importar extrato; nova despesa |
+| `/despesas/nova` | Formulário + resumo ao lado | Salvar; cancelar |
+| `/despesas/:id` | Mesmo formulário preenchido | Salvar; excluir (confirmação em modal) |
 
-### Endpoints (listados)
+### Formulário
 
-| Método | Rota | Auth |
-|---|---|---|
-| `GET` | `/despesas/` | Bearer |
-| `POST` | `/despesas/` | Bearer |
+| Campo | Notas |
+|---|---|
+| Forma de pagamento | cartões de escolha: À vista (Pix, débito ou dinheiro, já paga) · Conta a pagar · No cartão · Parcelado |
+| Descrição | obrigatório |
+| Valor | string decimal; "Valor total" no parcelado |
+| Categoria | lista do usuário + "Adicionar nova categoria…" no fim (modal) |
+| Data | rótulo muda: data do pagamento (à vista), vencimento (conta a pagar), data da compra (cartão/parcelado); calendário que aceita digitar |
+| Repetição | Só desta vez (`variavel`) ou Fixa, todo mês (`fixa`) |
+| Cartão | só no cartão e parcelado (J12) |
+| Número de parcelas | campo numérico 2–48, só no parcelado (J13) |
+| Despesa compartilhada | interruptor (J27) |
 
-`GET`/`PATCH`/`DELETE` por id são o padrão CRUD (`docs/padrao_crud.md`), mas **ainda não** estão em `docs/api_rest.md`.
+Não existe a caixa "já está paga": à vista sempre é paga, conta a pagar começa a pagar.
+
+O resumo ao lado explica o efeito da forma escolhida; no parcelado mostra o valor das parcelas e da última (centavos), **vindos da API** (`simular` ou resposta do POST) quando o contrato existir.
 
 ### Campos de domínio (`docs/modelagem_de_dados.md` + §4)
 
-O PLAN deve expor em pt-BR (nomes JSON a confirmar no contrato):
+| Conceito | Notas |
+|---|---|
+| `valor` | string decimal; obrigatório |
+| categoria | UUID da categoria do usuário; obrigatório |
+| forma de pagamento | `a_vista`, `conta_a_pagar`, `cartao`, `parcelado` |
+| data | obrigatório |
+| repetição | `fixa` ou `variavel` |
+| situação | calculada pela API: `paga`, `a_pagar`, `atrasada` |
+| `usuario` | **nunca** no body |
 
-| Conceito | Origem | Notas de tela |
-|---|---|---|
-| `valor` | modelagem / `api_rest.md` | string decimal; obrigatório |
-| categoria | modelagem | UUID da categoria do usuário; obrigatório |
-| data de vencimento | modelagem; exemplo `data_vencimento` em `api_rest.md` | obrigatório |
-| tipo | regras §4.1 | `fixa` (recorrente) ou `variavel` (pontual) |
-| status de pagamento | modelagem + §4.2 | na criação: não paga, salvo se o contrato permitir já criar paga |
-| `usuario` | modelagem | **nunca** no body |
-
-Lista: não somar valores no cliente. Totais vêm de J10 quando existir.
-
-### Regras visíveis na tela
-
-- Fixa: aluguel, internet, assinatura, condomínio (exemplos).
-- Variável: lazer, compras, manutenção, alimentação eventual.
-- Não paga entra nas obrigações; **não** entra no saldo efetivamente pago (`docs/calculos_financeiro.md`, J8, J10).
+Lista: não somar valores no cliente. Totais vêm da API.
 
 ### Fora desta jornada
 
-Cartão, parcelas, divisão entre usuários, exclusão (quando o contrato tiver `DELETE` lógico).
+Cartão, parcelas, compartilhamento (J12, J13, J27).
 
 ---
 
 ## J8 — Marcar despesa como paga
 
-**Selo:** só domínio.
+**Selo:** pronto (API e telas): `POST /despesas/{id}/pagar/` e `/desfazer-pagamento/`, com `mes` (a fixa é paga mês a mês).
 
 **Objetivo:** alternar paga / não paga. O backend atualiza status e recalcula saldo (`docs/fluxos_financeiros.md`).
 
-**Pré-condição:** J7. Contrato HTTP **ausente** — não há verbo de pagamento em `docs/api_rest.md`.
+**Pré-condição:** J7.
 
 ### Fluxo (quando o contrato existir)
 
-1. Na lista ou no detalhe, marca paga (ou desfaz).
+1. Na lista ou no detalhe, "Marcar como paga" ou "Tirar marca de paga". Despesa à vista **não tem botão**: já nasce paga.
 2. API persiste o status.
 3. Lista e saldo (J10) refletem o backend. Front **não** subtrai o valor localmente.
 
@@ -395,21 +442,21 @@ Cartão, parcelas, divisão entre usuários, exclusão (quando o contrato tiver 
 
 Reusa `/despesas` (chip ou interruptor) e, se houver, `/despesas/:id`.
 
-Estados visuais: pago → `--apprumo-cor-sucesso`; pendente → `--apprumo-cor-aviso` (`docs/frontend.md`). Sem terceira cor de marca.
+Estados visuais: Paga → `--apprumo-cor-sucesso`; A pagar → neutro; Atrasada (vencimento passado, calculado pela API) → `--apprumo-cor-perigo` (`docs/frontend.md`).
 
 ### Endpoint
 
-A definir no PLAN (ex.: `PATCH` no recurso ou `@action` de negócio). Só depois de entrar em `docs/api_rest.md`.
+`POST /despesas/{id}/pagar/` e `POST /despesas/{id}/desfazer-pagamento/` (body: `mes`, `AAAA-MM`). À vista → 400. A resposta traz a `situacao` do mês; a lista troca o botão (✓ marcar / ↺ tirar a marca) e o resumo é pedido de novo.
 
 ### Campos de domínio
 
-Status: paga | não paga. Alteração manual pelo usuário (§4.2).
+Status: paga | não paga; "atrasada" é calculada. Alteração manual pelo usuário, exceto à vista (§4.3).
 
 ---
 
 ## J9 — Registrar renda
 
-**Selo:** contrato parcial.
+**Selo:** pronto (API e telas). Contrato: `docs/api_rest.md` § Rendas. Editar, excluir e encerrar a fixa em `/rendas/:id`.
 
 **Objetivo:** lançar renda fixa ou extra no mês.
 
@@ -423,7 +470,7 @@ Criar renda → validação → salva → cálculos no backend. Alteração/excl
 
 | Rota | O que mostra | Ações |
 |---|---|---|
-| `/rendas` | Lista do mês; valor, tipo, mês de referência | Nova renda |
+| `/rendas` | Seletor de mês; lista do mês: descrição, valor, tipo, mês de referência | Nova renda; editar |
 | `/rendas/nova` | Formulário | Salvar |
 
 ### Endpoints (listados)
@@ -439,24 +486,24 @@ Criar renda → validação → salva → cálculos no backend. Alteração/excl
 |---|---|
 | `valor` | string decimal |
 | tipo | `fixa` (salário, pensão, aposentadoria — recorrente nos meses seguintes) ou `extra` (freelance, bônus, comissão — só o mês) |
-| mês de referência | período da renda; nenhuma renda fora de período válido (§14.1) |
+| mês de referência | seletor de mês e ano (sem dia); nenhuma renda fora de período válido (§16.1) |
 | `usuario` | nunca no body |
 
 ### Fora desta jornada
 
-Editar/excluir até o contrato listar os verbos. Não calcular “total de rendas” no cliente (J10).
+Não calcular “total de rendas” no cliente: o total vem de `GET /resumo-mes/` (J10).
 
 ---
 
 ## J10 — Ver saldo do mês
 
-**Selo:** só domínio.
+**Selo:** pronto (API e telas): `GET /resumo-mes/?mes=AAAA-MM`.
 
 **Objetivo:** ver os totais do mês sem calcular no Angular.
 
 **Pré-condição:** J7 e J9 no ar (senão a tela só mostra vazio/zero vindos da API, nunca contas locais).
 
-Não existe rota de saldo em `docs/api_rest.md`. **Não** inventar `GET /saldo/` no front.
+Rota: `GET /resumo-mes/` (`docs/api_rest.md` § Resumo do mês). **Não** inventar outra rota de saldo no front.
 
 ### O que a tela deve **exibir** (quando a API existir)
 
@@ -468,11 +515,11 @@ Cálculos obrigatórios por mês (`docs/regras_negocio.md` §9.1 e `docs/calculo
 | Total de despesas | serviço `financeiro` |
 | Despesas pagas | serviço `financeiro` |
 | Despesas não pagas | serviço `financeiro` |
-| Saldo atual | rendas − despesas pagas − valores guardados |
-| Saldo previsto | rendas totais − despesas futuras |
+| Saldo atual | rendas − despesas pagas − guardado no mês − investido no mês |
+| Saldo previsto | rendas − total de despesas − guardado − investido no mês |
 | Comprometido | parcelas futuras + despesas não pagas |
 
-Elementos que o cálculo deve considerar quando as fases existirem: parcelamentos, despesas compartilhadas, rendas fixas/extras, status de pagamento, valores guardados, planejamentos (§9.2).
+Elementos que o cálculo deve considerar quando as fases existirem: parcelamentos, despesas compartilhadas, rendas fixas/extras, status de pagamento, valores guardados, aportes em investimento que tiram do saldo (§9.2).
 
 **Não misturar na mesma cifra:** saldo de caixa, reserva guardada e patrimônio investido (`docs/regras_negocio.md` §12.5).
 
@@ -482,7 +529,7 @@ Elementos que o cálculo deve considerar quando as fases existirem: parcelamento
 |---|---|
 | `/inicio` | Mês selecionável; cards dos totais acima; atalhos para `/despesas` e `/rendas` |
 
-Até o contrato existir, `/inicio` permanece placeholder (shell).
+No celular: saldo previsto em destaque no topo, os outros números num carrossel e um quadro por vez (Gastos por categoria · Próximas a pagar) por abas. O painel personalizável (J21) reorganiza isso depois.
 
 ---
 
@@ -496,7 +543,7 @@ Apps: `apps/cartoes/`, `apps/parcelamentos/`. Pasta Angular: `funcionalidades/ca
 
 **Selo:** contrato parcial.
 
-**Objetivo:** ter um ou mais cartões. Despesa no cartão **não** é à vista (§8.1).
+**Objetivo:** ter um ou mais cartões. Despesa no cartão **não** é à vista (§4.1, §8).
 
 ### Telas
 
@@ -516,14 +563,16 @@ Apps: `apps/cartoes/`, `apps/parcelamentos/`. Pasta Angular: `funcionalidades/ca
 
 | Conceito | Notas |
 |---|---|
+| nome | ex.: Cartão Roxo |
+| final | 4 dígitos, opcional; nunca o número completo, validade ou código |
 | limite | Decimal; string na API |
 | dia de fechamento | |
 | dia de vencimento | |
 | `usuario` | nunca no body |
 
-Nome/bandeira do cartão **não** estão na modelagem — só entram se o PLAN os adicionar aos docs.
+Na lista, cada cartão é um bloco clicável inteiro (sem texto-link dentro) que abre a fatura (J25). Editar e excluir ficam na tela do cartão.
 
-Importação de fatura PDF é §13 (futuro), não esta jornada.
+Importação de fatura é J29.
 
 ---
 
@@ -531,11 +580,11 @@ Importação de fatura PDF é §13 (futuro), não esta jornada.
 
 **Selo:** só domínio.
 
-**Objetivo:** lançar despesa vinculada a um cartão (J11 + J7).
+**Objetivo:** lançar despesa no cartão (J11 + J7), forma "No cartão".
 
-Não há campo `cartao` em `docs/api_rest.md`. A tela de `/despesas/nova` só ganha o seletor de cartão quando o contrato existir.
+O formulário mostra o seletor de cartão (com o dia de fechamento). A compra entra na fatura pela regra de fechamento (§8.2): depois do fechamento, cai na fatura seguinte.
 
-À vista vs cartão deve ser distinguível na lista.
+À vista vs cartão deve ser distinguível na lista (coluna Forma mostra o nome do cartão).
 
 ---
 
@@ -543,20 +592,13 @@ Não há campo `cartao` em `docs/api_rest.md`. A tela de `/despesas/nova` só ga
 
 **Selo:** só domínio.
 
-**Objetivo:** ao criar (à vista ou no cartão), informar parcelas; o backend gera as parcelas (§5, `docs/fluxos_financeiros.md`).
-
-### O que o usuário informa
-
-- número total de parcelas
-- data da primeira parcela
+**Objetivo:** forma "Parcelado": informar valor total, número de parcelas (campo numérico 2–48), data da compra e cartão; o backend gera as parcelas (§5, `docs/fluxos_financeiros.md`).
 
 ### O que o backend gera (o front não gera linha)
 
-Cada parcela: valor proporcional ao total; mesmo identificador de parcelamento; um mês; status de pagamento **individual**.
+Cada parcela: total ÷ n truncado em centavos, com a **diferença na última**; mesmo identificador de parcelamento; na fatura do mês em que vence; status de pagamento **individual**.
 
-Cartão parcelado segue as mesmas regras (§8.1).
-
-Arredondamento e divisão de centavos: só em serviço, quando o PLAN fechar a fórmula (`docs/calculos_financeiro.md`).
+O resumo do formulário mostra "1ª a (n−1)ª parcela" e "nª parcela" com os valores vindos da API.
 
 ---
 
@@ -566,117 +608,75 @@ Arredondamento e divisão de centavos: só em serviço, quando o PLAN fechar a f
 
 **Objetivo:** pagar **uma** parcela. As outras não mudam. Futuras continuam independentes (§5.3).
 
-Tela: detalhe da despesa/parcelamento (`/despesas/:id` ou rota de parcelas — a fechar no PLAN).
+Tela: `/despesas/:id/parcelas`, aberta pela compra parcelada na lista de despesas ou na fatura do cartão (J25). Mostra pagas, já pago e falta pagar, e a tabela: parcela, fatura, vencimento, valor, situação (Paga, Atrasada, Próxima parcela, Parcela futura).
+
+Botão "Pagar parcela" na próxima; nas futuras, "Pagar próxima parcela" (paga sempre a primeira em aberto, §5.3). Editar a compra: `/despesas/:id`.
 
 Endpoint e campos: a fechar. Recalcular saldo no backend, não no cliente.
 
 ---
 
-# Fase 3 — objetivos, planejamento, reserva
+# Fase 3 — objetivos
 
-Apps: `apps/objetivos/`, `apps/planejamento/`, `apps/reservas/`. Pastas Angular: `objetivos/`, e (quando o front criar) planejamentos/reservas — hoje `docs/frontend.md` lista `objetivos/` e `reservas/`.
+App: `apps/objetivos/` (planejamento e reserva deixaram de ser apps separados). Pasta Angular: `funcionalidades/objetivos/`.
 
-**Invariante:** guardar dinheiro **não** é despesa. Reduz saldo disponível; continua no patrimônio (`docs/regras_negocio.md` §10.1, §11.7).
+**Invariante:** guardar dinheiro **não** é despesa. Reduz saldo disponível; continua no patrimônio (`docs/regras_negocio.md` §10.1).
 
 Nenhum aporte pode ultrapassar o saldo disponível do mês. Essa validação é do backend; a tela só mostra o erro.
 
-Não há endpoints desses recursos em `docs/api_rest.md`.
+Endpoints propostos em `docs/api_rest.md` (Propostas).
 
 ---
 
-## J15 — Objetivo (cofrinho) e aporte
+## J15 — Objetivo e aporte
 
 **Selo:** só domínio.
 
-**Objetivo:** criar cofrinho e aportar na mão (automático/distribuição 100% ficam para o PLAN, se o MVP da fase incluir).
+**Objetivo:** dizer quanto e quando; ver quanto guardar por mês; aportar e resgatar.
 
-### Telas (proposta)
+### Telas
 
 | Rota | O que mostra | Ações |
 |---|---|---|
-| `/objetivos` | Lista: nome, alvo, acumulado, % concluído | Novo; aportar |
-| `/objetivos/novo` | Formulário | Salvar |
-| `/objetivos/:id` | Progresso + histórico de aportes do objetivo | Aportar |
+| `/objetivos` (aba "Meus objetivos") | Blocos clicáveis por objetivo: nome, guardado de alvo, barra de progresso, quanto por mês | Novo objetivo; nova reserva (J16) |
+| `/objetivos/novo` | Nome, valor alvo, data alvo (mês e ano), descrição; mostra a média mensal calculada | Salvar |
+| `/objetivos/:id` | Guardado, falta, progresso, média por mês (recalculada), previsão, histórico | Campo de valor + "Guardar"; "Resgatar dinheiro"; editar; excluir |
 
-### Campos do objetivo (§10.2, modelagem)
+Sem link de texto para outra tela: a navegação é pelo bloco inteiro ou por botões.
 
-| Conceito | Notas |
-|---|---|
-| nome | obrigatório |
-| valor alvo | Decimal |
-| descrição | opcional |
-| valor atual | **calculado/atualizado no backend** (não editar na mão na tela de cadastro) |
-| status | modelagem; valores a fechar no PLAN |
+### Regras visíveis (§10)
 
-### Aporte manual (§10.4)
-
-| Conceito | Notas |
-|---|---|
-| valor | |
-| objetivo | vínculo; não enviar `usuario` |
-| mês e ano de referência | |
-
-Efeito: reduz saldo disponível do mês; aumenta acumulado do objetivo.
-
-Tela de progresso (§10.3): valor acumulado e percentual — **vindos da API**, não `acumulado/alvo` no cliente se a API já mandar o percentual (se mandar só os dois valores, o PLAN deve decidir se o % vai no payload; até lá não inventar fórmula no Angular).
-
-Excluir objetivo não apaga histórico de aportes (§10.9). Histórico consultável por mês e por objetivo.
+- Média mensal = (alvo − guardado) / meses restantes, recalculada a cada aporte ou resgate. Vem da API.
+- Aporte acima do saldo disponível e resgate acima do guardado: 400 com a mensagem no campo.
+- Excluir devolve o guardado ao saldo e mantém o histórico.
 
 ---
 
-## J16 — Planejamento e aporte necessário
+## J16 — Reserva de emergência
 
 **Selo:** só domínio.
 
-**Objetivo:** meta com prazo; ver quanto aportar por mês.
+**Objetivo:** criar, se quiser, a reserva pronta. É um objetivo do tipo `reserva_emergencia` (§11.1).
 
-Fórmula do backend (`docs/regras_negocio.md` §11.4):
+### Tela
 
-`AporteMensalNecessario = (ValorObjetivo − ValorAtual) / QuantidadeDeMeses`
+`/objetivos/reserva` — explicação do que é a reserva; modelos 3 meses (básica), 6 meses (a mais indicada), 12 meses (renda instável) ou Personalizar (meses e/ou valor fixo; vale o maior); gastos fixos atuais e alvo calculado (da API); data opcional (com data, mostra a média mensal).
 
-Progresso (§11.8): `(ValorAtual / ValorObjetivo) × 100` — só no backend.
-
-### Telas (proposta)
-
-| Rota | O que mostra |
-|---|---|
-| `/planejamentos` | Lista: nome, tipo, alvo, atual, data alvo, status, % |
-| `/planejamentos/novo` | Formulário |
-| `/planejamentos/:id` | Restante, % , previsão de conclusão, aporte mensal necessário, aportes |
-
-### Campos (§11.3)
-
-| Campo | Descrição |
-|---|---|
-| Nome | identificação |
-| Tipo | categoria do planejamento |
-| Valor alvo | desejado (não negativo, §11.11) |
-| Valor atual | acumulado (backend) |
-| Data alvo | conclusão desejada |
-| Descrição | opcional |
-| Status | ativo, pausado ou concluído |
-
-Concluído quando valor atual ≥ valor alvo (§11.12). Aporte manual: valor, data, vínculo ao planejamento (§11.5.1).
-
-Tipos de exemplo (§11.1): emergência, veículo, viagem, entrada de imóvel, etc. Reserva de emergência **detalhada** é J17.
+Detalhe: igual a `/objetivos/:id`, com o modelo da reserva.
 
 ---
 
-## J17 — Reserva de emergência
+## J17 — Simulador e guardar todo mês
 
 **Selo:** só domínio.
 
-**Objetivo:** definir e acompanhar a reserva. App `reservas`.
+### Aba "Simulador"
 
-### Modalidades (§11.9) — o backend escolhe o alvo; a tela só exibe
+Renda do mês (preenchida pela API, editável só na simulação) e % por objetivo. A API devolve por objetivo: valor por mês, quando termina, se fica no prazo; e o total, com aviso se passa da sobra do mês. Nada é salvo. "Usar estes valores no Guardar todo mês" leva para a outra aba.
 
-| Modalidade | O que o usuário informa | O que a API devolve |
-|---|---|---|
-| Simplificada | valor mínimo desejado (ex.: 3000.00) | o próprio alvo |
-| Por sobrevivência | meses de segurança | `DespesasFixasMensais × MesesDeSeguranca` |
-| Híbrida | valor mínimo + meses | o **maior** entre simplificada e sobrevivência |
+### Aba "Guardar todo mês"
 
-Tela proposta: `/reservas`. Sem calcular despesa fixa × meses no Angular.
+Valor por objetivo e dia do lembrete (1–28). No mês, "Confirmações de <mês>": por objetivo, Confirmar <valor> · Enviei outro valor (campo) · Não enviei; depois, Corrigir. Só o confirmado vira aporte (§11.3).
 
 ---
 
@@ -721,7 +721,7 @@ Sem `usuario_id` no body.
 
 ### Fora desta jornada
 
-Dividendos, preço médio automático, importação de nota, gráfico avançado (§12.6).
+Dividendos, preço médio automático, importação de nota, gráfico avançado (§12.8).
 
 ---
 
@@ -776,15 +776,279 @@ Arredondamento: 2 casas, `ROUND_HALF_UP`. Soma da distribuição pode ser ajusta
 
 **Patrimônio investido** = soma dos `valor_atual` com status `ativo`. **Não** entra no saldo de caixa (J10).
 
+### Gráfico
+
+Botão "Personalizar gráfico" abre o painel: tipo (pizza, rosca, meia-lua, barras, tabela), agrupar por (tipo, ativo, instituição), cores (do tema, vibrante, suave, escolher cores) e mostrar valores / porcentagens. Salvo na preferência do painel (J21, §14.6). Ganho verde e perda vermelha sempre.
+
+Tabela de ativos: linha inteira clicável (hover), abre `/investimentos/:id`. No cadastro e no aporte, caixa "Tirar do saldo do mês da aplicação" (§12.6).
+
 ---
 
-## J21 — Dashboard
+## J21 — Painel inicial personalizável
 
-**Selo:** só domínio (`docs/roadmap.md` Fase 4). Sem endpoints.
+**Selo:** contrato parcial. Preferência pronta (`GET`/`PATCH /auth/usuario/painel/`); falta `GET /painel/?mes=` e a tela de personalizar. Regras: `docs/regras_negocio.md` §14.5.
 
-**Objetivo:** visão do mês + carteira, **sem** misturar cifras.
+**Objetivo:** ver o mês num painel montado do jeito do usuário, sem misturar cifras.
 
-Quando existir, `/inicio` pode passar a ser o dashboard: blocos separados para saldo de caixa (J10), valores guardados (J15–J17) e patrimônio investido (J20). Patrimônio total só se a API enviar esse campo (`docs/calculos_financeiro.md`); o front não soma os três.
+### Tela `/inicio`
+
+- Cabeçalho: saudação, seletor de mês, botões Importar extrato, Personalizar painel, + Nova despesa.
+- Grade de quadros (resumo do mês, gastos por categoria, rendas e despesas 6 meses, próximas a pagar, objetivos, carteira, faturas dos cartões, acertos com amigos).
+- Blocos separados para caixa (J10), guardado (J15–J17) e patrimônio investido (J20). Patrimônio total só se a API enviar.
+
+### Personalizar
+
+- "Personalizar painel" entra no modo edição: cada quadro ganha uma barra com ⠿ (arrastar), ← →, tamanho (1/3, 1/2, 2/3, linha inteira), Ocultar, Tipo, Modelo e "Mostrar valores e porcentagens".
+- Painel no topo: "Adicionar quadro" (os ocultos), Restaurar padrão, Concluir.
+- No resumo do mês: lista dos quadrinhos com caixa de visível, ↑ ↓ (e arrastar), Destaque (um só) e Largo.
+- Tipos e modelos por quadro: tabela do §14.5.
+- Cores dos gráficos e das tabelas seguem a paleta (J22).
+
+### Endpoints (propostos)
+
+### No celular
+
+Mesma preferência, outra apresentação (§14.5): número em destaque grande no topo, os outros quadrinhos num carrossel, abas com os gráficos/listas visíveis (um por vez, com o tipo e o modelo salvos). "Personalizar" abre a lista: números do topo (ligar, ↑ ↓, ★ destaque) e gráficos (ligar, ↑ ↓, tipo, modelo). Não tem tamanho.
+
+### Endpoints (propostos)
+
+`GET /painel/?mes=` (números) e `GET`/`PATCH /auth/usuario/painel/` (layout). Arrastar só muda a ordem no cliente até salvar; ao concluir, `PATCH`. A preferência é da conta: ao abrir o início em outro aparelho, o app busca de novo e mostra a mesma configuração.
+
+# Transversal — aparência e plataformas
+
+Não dependem de fase financeira. Ordem: `docs/roadmap.md`.
+
+---
+
+## J22 — Personalizar aparência
+
+**Selo:** pronto (API e telas). Regras: `docs/regras_negocio.md` §14. Contrato: `docs/api_rest.md` § Preferências da conta.
+
+**Objetivo:** escolher modo (claro / escuro / seguir o sistema) e as cores do app, valendo em todos os dispositivos.
+
+**Pré-condição:** autenticado (J1/J2). A tela fica dentro de Conta (J5).
+
+### Fluxo
+
+1. Em `/conta/aparencia`, vê o modo e a paleta salvos.
+2. Escolhe o modo e um tema. Cada tema mostra a paleta: primária, tons e as 7 cores de gráfico. No "Personalizado", escolhe a cor principal e as 7 cores dos gráficos (ou "Gerar a partir da cor principal").
+3. **O app inteiro muda na hora** (menu, fundo, cartões, textos, botões, tabelas e gráficos), no computador e no celular. Não há caixa de pré-visualização: a própria tela é a prévia. Nada está salvo ainda.
+4. Enquanto houver mudança não salva, uma faixa avisa: "Você está vendo a nova aparência. Ela ainda não foi salva", com Descartar e Salvar.
+5. "Salvar aparência": o backend valida (§14.4) e a preferência passa a valer na conta, em todos os aparelhos (§14.1).
+6. "Descartar mudanças": volta para a aparência salva. "Voltar ao padrão" coloca modo `sistema` e paleta `azul` no rascunho; também precisa salvar.
+7. **Sair com mudança não salva** (qualquer link: menu, voltar, abas, gaveta de módulos): abre o aviso "A nova aparência ainda não foi salva", explicando que, se sair, o app volta para a aparência anterior. Opções: Salvar e sair · Sair sem salvar · Continuar editando.
+
+### Telas
+
+| Rota | O que mostra | Ações |
+|---|---|---|
+| `/conta/aparencia` | modo; temas Azul, Ardósia (da marca), Verde, Roxo, Laranja, Grafite e Personalizado, cada um com a paleta à mostra; na personalizada, cor principal + 7 cores de gráfico e aviso de contraste; faixa de "não salvo" | Salvar aparência; descartar mudanças; voltar ao padrão; aviso ao sair sem salvar |
+
+### Endpoints
+
+| Método | Rota | Auth | Status |
+|---|---|---|---|
+| `GET` | `/auth/usuario/aparencia/` | Bearer | 200 (preferência salva ou o padrão), 401 |
+| `PATCH` | `/auth/usuario/aparencia/` | Bearer | 200, 400 (`erros` por campo), 401 |
+
+### Campos
+
+| Campo | Obrigatório | Notas |
+|---|---|---|
+| modo | sim | `claro`, `escuro`, `sistema` |
+| paleta | sim | lista fechada ou `personalizada` |
+| cor_primaria | se `personalizada` | `#RRGGBB`; contraste mínimo 4,5:1 com o branco (texto dos botões) |
+| cores_graficos | não | 7 × `#RRGGBB`, só na `personalizada`; sem elas, geradas da primária |
+
+### Estados
+
+- Sem preferência salva: `GET` devolve o padrão (não é 404).
+- 400 de contraste ou formato: mensagem da API no campo da cor.
+- Falha ao salvar: mantém a aparência anterior e mostra o erro.
+
+### No Angular
+
+- Paletas como blocos em `src/estilos/tokens.css` (`[data-paleta="verde"]`); modo escuro pela classe `.dark` que já existe. Nenhuma tela usa cor fixa.
+- Cada paleta define só `--apprumo-paleta-primaria` e `--apprumo-grafico-1` a `-7`; os tons (`--primary`, `--secondary`, `--accent`, `--ring`, `--sidebar-*`, `--chart-*`) saem dela por `color-mix` em `tokens.css`, sempre pela mesma regra, no claro e no escuro.
+- Cor personalizada: o front só sobrescreve `--apprumo-paleta-primaria` e `--apprumo-grafico-*` no `<html>` (`ServicoTema`, `nucleo/servico-tema.ts`).
+- Rascunho × salva: o `ServicoTema` guarda a salva (da API) e o rascunho (prévia). A guarda `guardaAparenciaSalva` (canDeactivate) abre o aviso ao sair; fechar a aba com mudança pendente pede confirmação do navegador. Ao sair da conta, o cache local é limpo.
+- A última preferência fica em cache local (`localStorage`) e é aplicada no `index.html` antes do Angular carregar, para não piscar o tema padrão. Depois do login, vale a do backend.
+- Telas sem login (`/entrar`, `/cadastro`) usam o cache do dispositivo ou o padrão.
+
+### Fora desta jornada
+
+Fonte, tamanho de texto, raio dos cantos; cores de sucesso, perigo e aviso.
+
+---
+
+## J23 — Instalar o app (PC, Android, iPhone)
+
+**Selo:** só frontend (sem endpoint).
+
+**Objetivo:** usar o Apprumo como app instalado, com ícone e tela cheia, sem loja de aplicativos.
+
+| Plataforma | Como o usuário instala |
+|---|---|
+| PC (Chrome / Edge) | ícone "Instalar" na barra de endereço |
+| Android | Chrome → "Instalar app"; ou APK próprio (TWA) instalado direto, sem Play Store |
+| iPhone / iPad | Safari → Compartilhar → "Adicionar à Tela de Início" |
+
+Requisitos: HTTPS, manifest, ícones, service worker que guarda **só os arquivos do app** (nenhuma resposta da API). Detalhes: frontend `docs/hospedagem.md`.
+
+### Fora desta jornada
+
+Usar com dados sem internet (`docs/regras_negocio.md` §15, futuro). Publicar em Play Store / App Store.
+
+---
+
+## J24 — Acesso rápido com biometria ou senha do celular
+
+**Selo:** só domínio. Regras: `docs/regras_negocio.md` §2.4. Padrão: WebAuthn (passkey).
+
+**Objetivo:** entrar sem digitar e-mail e senha, confirmando com o desbloqueio do próprio aparelho (digital, rosto ou PIN).
+
+**Pré-condição para ativar:** logado com e-mail e senha naquele dispositivo (J2).
+
+### Fluxo — ativar
+
+1. Depois do login com senha (ou em `/conta`), o app oferece "Ativar acesso rápido neste dispositivo".
+2. O backend gera as opções de registro (desafio de uso único).
+3. O aparelho pede a biometria/PIN e cria a passkey. A chave privada fica no aparelho.
+4. O Angular envia a resposta; o backend valida e guarda só a chave pública.
+
+### Fluxo — entrar
+
+1. Em `/entrar`, botão "Entrar com biometria" (aparece só se o navegador suportar).
+2. O usuário toca no botão (o iPhone exige um toque; não abre sozinho ao carregar a página).
+3. O aparelho pede a biometria/PIN e assina o desafio.
+4. O backend valida e devolve `access` e `refresh`, igual ao login com senha.
+5. Falhou ou cancelou: o formulário de e-mail e senha continua ali.
+
+### Telas
+
+| Rota | O que mostra | Ações |
+|---|---|---|
+| `/entrar` | formulário atual + "Entrar com biometria" | entrar com senha; entrar com biometria |
+| `/conta` | lista de dispositivos com acesso rápido (nome, último uso) | ativar neste dispositivo; renomear; remover |
+
+### Endpoints (proposta — fechar no PLAN e em `docs/api_rest.md`)
+
+| Método | Rota | Auth | Notas |
+|---|---|---|---|
+| `POST` | `/auth/acesso-rapido/registro/opcoes/` | Bearer | devolve as opções WebAuthn (desafio) |
+| `POST` | `/auth/acesso-rapido/registro/` | Bearer | body: resposta do aparelho + `nome_dispositivo`; 201 |
+| `POST` | `/auth/acesso-rapido/entrar/opcoes/` | não | devolve o desafio |
+| `POST` | `/auth/acesso-rapido/entrar/` | não | body: assinatura do aparelho → 200 `mensagem`, `access`, `refresh`; 401 se inválida; 429 no limite |
+| `GET` | `/auth/acesso-rapido/` | Bearer | lista do próprio usuário |
+| `POST` | `/auth/acesso-rapido/<id>/excluir/` | Bearer | exclusão lógica |
+
+### Requisitos técnicos
+
+- Só funciona em HTTPS e fica presa ao domínio do frontend (RP ID). **Definir o domínio final antes de ativar**: se o endereço da Vercel mudar, as passkeys antigas param de funcionar e cada usuário precisa ativar de novo.
+- A API (em outro domínio) valida com `origin` = URL do frontend e `rp_id` = domínio do frontend. Ambos via variável de ambiente.
+- Backend: biblioteca WebAuthn para Python (ex.: `webauthn`). Frontend: API nativa `navigator.credentials`, sem biblioteca. Dependência nova: pedir OK no PLAN.
+- Limite de tentativas igual ao da recuperação de senha (429).
+
+### Fora desta jornada
+
+Entrar sem nunca ter senha (cadastro só com passkey). Login social. 2FA.
+
+---
+
+# Fase 2 (complemento) — fatura
+
+## J25 — Fatura do cartão
+
+**Selo:** só domínio. Regras: `docs/regras_negocio.md` §8.2.
+
+**Objetivo:** ver e pagar a fatura do mês de um cartão, sabendo o que é de amigos.
+
+### Tela `/cartoes/:id`
+
+- Cabeçalho: nome, final, "Editar cartão" (botão com lápis), seletor do mês da fatura.
+- À esquerda: o cartão, limite, comprometido, fechamento e vencimento.
+- À direita: fatura do mês com situação (aberta, fechada · a pagar, paga, atrasada), total, a sua parte, amigos te devem; "Marcar fatura como paga" / "Tirar marca de paga"; "Importar fatura" (J29).
+- Abaixo: **lançamentos da fatura** (data, descrição com observação, categoria, de quem, valor) e o total. Compra parcelada abre as parcelas (J14); compra compartilhada abre a despesa (J27).
+- As parcelas de um parcelamento **não** aparecem soltas nesta tela; só quando se abre a compra.
+
+---
+
+# Fase 5 — amigos, contas bancárias e importação
+
+## J26 — Amigos
+
+**Selo:** só domínio. Regras: `docs/regras_negocio.md` §7.1, §7.5; permissões em `docs/permissoes.md`.
+
+### Tela `/amigos`
+
+| Área | O que mostra | Ações |
+|---|---|---|
+| Topo | Amigos te devem, aguardando reconhecer, você deve, para você responder | + Adicionar amigo (modal: e-mail; explica convite e privacidade) |
+| Aba "Amigos e saldos" | Lista de amigos com saldo; convites enviados; ao escolher um amigo: te deve, aguardando, você deve e as despesas divididas (linha clicável) | Registrar acerto (modal: valor, data); remover amigo (confirmação); cancelar convite |
+| Aba "Para você reconhecer" | Pedidos recebidos: quem, despesa, total, divisão, sua parte, o que acontece ao reconhecer | Reconheço esta despesa; Não reconheço |
+| Aba "Aguardando os amigos" | Despesas que você dividiu sem resposta | Lembrar |
+
+Convite: a resposta é sempre "Convite enviado", exista ou não a conta.
+
+---
+
+## J27 — Despesa compartilhada e acertos
+
+**Selo:** só domínio. Regras: `docs/regras_negocio.md` §7.2 a §7.5. Cálculos: `docs/calculos_financeiro.md`.
+
+### No formulário de despesa (J7)
+
+- Interruptor "Despesa compartilhada".
+- "Com quem?": amigos aceitos (seleção múltipla) + "Adicionar amigo".
+- "Como dividir?": Meio a meio / Partes iguais · % da renda · Valor de cada um · Compra do amigo (só no cartão e parcelado).
+- Tabela das partes: Você (a sua parte) e cada amigo (vai te dever). Na % da renda, cada amigo mostra só a porcentagem. Em "valor de cada um", campos por amigo; erro se passar do total. As partes vêm de `POST /despesas/simular-divisao/`.
+- Aviso do que acontece: o amigo recebe o pedido; a despesa fica "Aguardando <nome> reconhecer".
+- Resumo: "Entra nas suas despesas" e "A receber de amigos". Botão: "Salvar e enviar para <nomes>".
+
+### Editar
+
+- Faixa no topo com a situação: reconhecida em <data> (verde) ou aguardando (amarelo).
+- Mudar valor, data ou divisão avisa que o amigo precisa reconhecer de novo.
+- Excluir avisa que sai das despesas dos amigos.
+
+### Na lista de despesas
+
+Etiqueta abaixo da descrição (cantos arredondados, não circular): "Com Ana Lima · meio a meio · Ana reconheceu", "Com Ana e Bruno · % da renda · aguardando…", "Compra do Bruno Reis no seu cartão · Bruno reconheceu". Valor total com "sua parte" (ou "não entra no seu total") embaixo. Filtro "Compartilhadas".
+
+### Acertos
+
+Em `/amigos`, "Registrar acerto": valor (sugerido o devido) e data. Não vira renda.
+
+---
+
+## J28 — Contas bancárias
+
+**Selo:** só domínio. Regras: `docs/regras_negocio.md` §13.1.
+
+| Rota | O que mostra | Ações |
+|---|---|---|
+| `/contas` | Uma caixa por conta: apelido, tipo e banco, formatos aceitos, último extrato importado, quantidade importada, aviso se falta importar o mês | + Nova conta; Importar extrato; Editar conta |
+| `/contas/nova`, `/contas/:id/editar` | Banco (com aviso dos formatos testados), tipo, apelido; ao lado, tabela de leitura por banco | Salvar; cancelar; excluir (modal) |
+
+O cadastro de conta **não** fica na tela de importação; lá só se escolhe a conta, com a dica "cadastre em Contas bancárias, no menu".
+
+---
+
+## J29 — Importar extrato ou fatura
+
+**Selo:** só domínio. Regras: `docs/regras_negocio.md` §13.2 a §13.4.
+
+### `/importar`
+
+Etapas 1 Enviar · 2 Revisar e corrigir · 3 Confirmar. Tipo (extrato da conta / fatura do cartão); conta ou cartão; aviso de formatos por banco; período (mês inteiro com seletor de mês, ou datas exatas de/até); área de arrastar o arquivo; "Ler extrato e revisar". Ao lado, como funciona. Abaixo, importações anteriores.
+
+### `/importar/revisar`
+
+- Totais: selecionados, despesas (a sua parte), entradas, a receber de amigos.
+- **Tudo já vem marcado**; "Desmarcar todos" / "Marcar todos".
+- Tabela: caixa, data, descrição (com etiqueta do compartilhamento), valor (e sua parte), vai virar, categoria, situação (Novo, Já lançado · concilia, Paga a fatura, Vai para a carteira, Estorno, Fora da importação), Corrigir.
+- **Corrigir abre modal**: data, valor, descrição, vai virar, categoria e o bloco de despesa compartilhada (igual ao J27; na fatura, com "Compra do amigo").
+- Confirmar mostra quantos entraram e, se houver compartilhadas, que foram enviadas para reconhecer.
 
 ---
 

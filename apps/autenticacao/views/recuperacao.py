@@ -25,6 +25,7 @@ from apps.autenticacao.serializers.recuperacao import RecuperacaoSerializer
 from apps.autenticacao.services.recuperacao import (
     decodificar_token,
     enviar_email_recuperacao,
+    enviar_email_senha_alterada,
     montar_token,
 )
 from apps.comum.helpers.resposta import resposta_erro, resposta_ok
@@ -140,5 +141,10 @@ class RecuperacaoViewSet(viewsets.ViewSet, generics.GenericAPIView):
             usuario.set_password(nova_senha)
             usuario.save(update_fields=["password"])
             invalidar_tokens(usuario)
-        logger.info("Senha redefinida. id=%s", usuario.pk)
+        logger.info("Senha redefinida e sessões encerradas. id=%s", usuario.pk)
+        try:
+            enviar_email_senha_alterada(usuario)
+        except Exception:
+            # A senha já foi trocada e as sessões encerradas; o aviso não pode desfazer isso.
+            logger.exception("Falha ao avisar troca de senha por e-mail. id=%s", usuario.pk)
         return resposta_ok("Senha redefinida com sucesso.")

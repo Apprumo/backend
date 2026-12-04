@@ -4,20 +4,37 @@ Ordem dos **domínios**. Telas, endpoints e campos por objetivo do usuário: `do
 
 ## MVP
 - autenticação — jornadas J1 a J5 (API pronta)
-- categorias — J6 (antes de despesa)
-- despesas — J7, J8
-- rendas — J9
-- saldo do mês — J10 (contrato HTTP ainda não existe)
+- categorias — J6 (API pronta: `apps/financeiro`)
+- despesas — J7, J8 (API pronta: à vista e conta a pagar, fixa mês a mês)
+- rendas — J9 (API pronta)
+- saldo do mês — J10 (API pronta: `GET /resumo-mes/`)
 
 ## Fase 2
 - cartões — J11, J12
 - parcelamentos — J13, J14
+- fatura do cartão — J25
 
 ## Fase 3
-- objetivos — J15
-- planejamento — J16
-- reservas — J17
+- objetivos (planejamento e reserva viraram objetivo) — J15
+- reserva de emergência — J16
+- simulador e guardar todo mês — J17
 
 ## Fase 4
 - investimentos: cadastro de ativos e **demonstrativo da carteira** (totais, rentabilidade, distribuição) — J18 a J20
-- dashboards — J21
+- painel inicial personalizável — J21
+
+## Fase 5
+- amigos — J26
+- despesas compartilhadas e acertos — J27 (depende de J26, J7, J12)
+- contas bancárias — J28
+- importação de extrato e fatura — J29 (depende de J28, J11; usa J27 na revisão)
+
+## Transversal (depois do MVP de autenticação; posição a confirmar)
+- aparência — J22 (API pronta: `/auth/usuario/aparencia/`)
+- preferência do painel — parte de J21 (API pronta: `/auth/usuario/painel/`; falta `GET /painel/?mes=`)
+- instalar como app — J23 (só frontend, sem API)
+- sessão de 30 min por inatividade — ajuste em J4 (`docs/regras_negocio.md` §2.3)
+- acesso rápido com biometria / senha do celular — J24 (depois de definir o domínio final do frontend)
+
+## Futuro
+- uso sem internet e sincronização — `docs/regras_negocio.md` §15

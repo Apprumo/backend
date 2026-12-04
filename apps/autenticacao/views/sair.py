@@ -4,10 +4,12 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
-from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
+from apps.autenticacao.helpers.tokens import encerrar_sessao
+from apps.autenticacao.models import Usuario
 from apps.autenticacao.serializers.mensagem import MensagemSerializer
 from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
 from apps.autenticacao.serializers.sair import SairSerializer
@@ -19,7 +21,7 @@ logger = logging.getLogger(__name__)
 class SairViewSet(viewsets.ViewSet, generics.GenericAPIView):
     serializer_class = SairSerializer
     permission_classes = [AllowAny]
-    authentication_classes = (JWTAuthentication, SessionAuthentication)
+    authentication_classes = (AutenticacaoJWT, SessionAuthentication)
 
     @extend_schema(
         request=SairSerializer,
@@ -42,6 +44,10 @@ class SairViewSet(viewsets.ViewSet, generics.GenericAPIView):
         try:
             token = RefreshToken(serializer.validated_data["refresh"])
             token.blacklist()
+            usuario = Usuario.todos.filter(pk=token.get("user_id")).first()
+            if usuario is not None:
+                # Recusa também o access deste dispositivo, que ainda valeria até 5 min.
+                encerrar_sessao(token, usuario)
         except TokenError:
             logger.warning("Saída com refresh inválido.")
             return resposta_erro(

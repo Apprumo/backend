@@ -6,6 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -34,13 +35,30 @@ def _url_banco():
 
 _rodando_teste = "pytest" in sys.modules or any("pytest" in arg for arg in sys.argv)
 
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "inseguro-apenas-desenvolvimento-local-chave-com-mais-de-32-bytes",
-)
-if len(SECRET_KEY) < 32:
-    SECRET_KEY = SECRET_KEY + ("-" * (32 - len(SECRET_KEY)))
-DEBUG = _bool_env("DJANGO_DEBUG", "true")
+# Seguro por padrão: sem DJANGO_DEBUG=true no .env, roda como produção.
+DEBUG = _bool_env("DJANGO_DEBUG", "false")
+_CHAVE_DESENVOLVIMENTO = "inseguro-apenas-desenvolvimento-local-chave-com-mais-de-32-bytes"
+_CHAVES_CONHECIDAS = {
+    _CHAVE_DESENVOLVIMENTO,
+    "altere-esta-chave-local-com-pelo-menos-32-caracteres",
+}
+
+
+def _chave_fraca(chave):
+    return len(chave) < 50 or len(set(chave)) < 10 or chave in _CHAVES_CONHECIDAS
+
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+if not DEBUG and not _rodando_teste:
+    # Sem chave forte, links de recuperação e tokens poderiam ser forjados: não sobe.
+    if _chave_fraca(SECRET_KEY):
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY ausente ou fraca (mínimo 50 caracteres aleatórios). "
+            'Gere com: python -c "from django.core.management.utils import '
+            'get_random_secret_key as g; print(g())"'
+        )
+elif len(SECRET_KEY) < 32:
+    SECRET_KEY = _CHAVE_DESENVOLVIMENTO
 ALLOWED_HOSTS = _lista_csv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [
@@ -58,6 +76,7 @@ INSTALLED_APPS = [
     "django_filters",
     "apps.comum",
     "apps.autenticacao",
+    "apps.financeiro",
 ]
 
 MIDDLEWARE = [
@@ -164,7 +183,7 @@ CORS_ALLOWED_ORIGINS = _lista_csv(
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.autenticacao.helpers.autenticacao.AutenticacaoJWT",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -173,17 +192,39 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "recuperacao": "5/hour",
         "recuperacao_confirmar": "20/hour",
+        "login": "30/hour",
+        "login_email": "10/hour",
     },
+    # Quantos proxies confiáveis ficam na frente da API. 0 = usa o IP da conexão e
+    # ignora X-Forwarded-For (que o cliente pode forjar). Render/Railway: 1.
+    "NUM_PROXIES": int(os.environ.get("DRF_NUM_PROXIES", "0")),
 }
 if _rodando_teste:
     REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
         "recuperacao": "1000/min",
         "recuperacao_confirmar": "1000/min",
+        "login": "1000/min",
+        "login_email": "1000/min",
     }
 
+if not DEBUG and not _rodando_teste:
+    # Produção atrás do proxy TLS do provedor (Render/Railway).
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "no-referrer"
+
+# Sessão expira após ~30 min sem uso (docs/regras_negocio.md §2.3).
+# Cada refresh devolve um refresh novo (rotação), renovando a janela enquanto o app é usado.
+# Access curto (5 min) faz o cliente renovar com frequência: a sessão cai entre 25 e 30 min
+# depois da última chamada à API.
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=5),
+    "REFRESH_TOKEN_LIFETIME": timedelta(minutes=30),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
