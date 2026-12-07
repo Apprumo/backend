@@ -180,10 +180,10 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 APP_URL = os.environ.get("APP_URL", "http://127.0.0.1:8000").rstrip("/")
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:4200").rstrip("/")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://apprumoo.vercel.app").rstrip("/")
 CORS_ALLOWED_ORIGINS = _lista_csv(
     "CORS_ALLOWED_ORIGINS",
-    os.environ.get("FRONTEND_URL", "http://localhost:4200"),
+    os.environ.get("FRONTEND_URL", "https://apprumoo.vercel.app"),
 )
 
 REST_FRAMEWORK = {
