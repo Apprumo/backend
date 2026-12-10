@@ -1,5 +1,8 @@
 import logging
 
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
+from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
+from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from django.db import transaction
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import generics, serializers, status, viewsets
@@ -7,9 +10,15 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 
-from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
-from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
-from apps.comum.helpers.resposta import resposta_erro, resposta_ok
+from apps.amigos.serializers.amigos import CompartilhamentoSerializer
+from apps.amigos.services.compartilhamento import (
+    compartilhar,
+    descompartilhar,
+    refazer,
+    resumo,
+)
+from apps.amigos.services.divisao import ErroDivisao
+from apps.comum.helpers.para_json import para_json
 from apps.financeiro.enums.forma_pagamento import FORMAS_NO_CARTAO, FormaPagamento
 from apps.financeiro.enums.repeticao import Repeticao
 from apps.financeiro.helpers.despesas import (
@@ -52,6 +61,7 @@ MENSAGEM_PAGA_NO_CARTAO = (
 MENSAGEM_PARCELAS_PAGAS = (
     "Esta compra já tem parcelas pagas: não dá para mudar a forma, o cartão nem a data."
 )
+CAMPOS_DA_DIVISAO = ["valor", "data", "forma_pagamento", "numero_parcelas", "cartao"]
 PARAMETRO_MES = OpenApiParameter(
     "mes",
     str,
@@ -64,6 +74,40 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
     authentication_classes = (AutenticacaoJWT, SessionAuthentication)
     lookup_value_regex = UUID_REGEX
+
+    def _com_compartilhamento(self, despesa, dados):
+        dados = dict(dados)
+        dados["compartilhamento"] = para_json(resumo(despesa))
+        return dados
+
+    def _ler_compartilhamento(self, request):
+        """`(presente, dados, erros)`. `null` no body desfaz o compartilhamento."""
+        if "compartilhamento" not in request.data:
+            return False, None, None
+        bruto = request.data["compartilhamento"]
+        if bruto is None:
+            return True, None, None
+        corpo = CompartilhamentoSerializer(
+            data=bruto, context={"usuario": request.user}
+        )
+        if not corpo.is_valid():
+            return True, None, {"compartilhamento": corpo.errors}
+        return True, corpo.validated_data, None
+
+    def _aplicar_compartilhamento(self, despesa, presente, dados, mudou, por):
+        if presente and dados is None:
+            descompartilhar(despesa, por=por)
+        elif presente:
+            compartilhar(
+                despesa,
+                dados["divisao"],
+                dados["amizades"],
+                dados["partes"],
+                por=por,
+            )
+        elif mudou:
+            # Valor, data ou divisão mudaram: os amigos reconhecem de novo (§7.4).
+            refazer(despesa, por=por)
 
     @extend_schema(
         parameters=[PARAMETRO_MES],
@@ -106,17 +150,32 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
                 status.HTTP_400_BAD_REQUEST,
                 serializer.errors,
             )
+        presente, divisao, erros = self._ler_compartilhamento(request)
+        if erros:
+            return resposta_erro("Dados inválidos.", status.HTTP_400_BAD_REQUEST, erros)
         try:
             with transaction.atomic():
                 despesa = serializer.save(usuario=request.user, criado_por=request.user)
                 if despesa.forma_pagamento == FormaPagamento.PARCELADO:
                     gerar_parcelas(despesa, por=request.user)
+                self._aplicar_compartilhamento(
+                    despesa, presente, divisao, False, request.user
+                )
         except ErroParcelas as erro:
             return resposta_erro(str(erro), status.HTTP_400_BAD_REQUEST)
+        except ErroDivisao as erro:
+            return resposta_erro(
+                str(erro),
+                status.HTTP_400_BAD_REQUEST,
+                {"compartilhamento": {erro.campo: [str(erro)]}},
+            )
         logger.info("Despesa criada. id=%s", despesa.pk)
+        mensagem = "Despesa registrada."
+        if presente and divisao:
+            mensagem = "Despesa registrada e enviada aos amigos para reconhecer."
         return resposta_ok(
-            "Despesa registrada.",
-            dict(serializer.data),
+            mensagem,
+            self._com_compartilhamento(despesa, serializer.data),
             status=status.HTTP_201_CREATED,
         )
 
@@ -128,7 +187,7 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
             return resposta_erro(MENSAGEM_NAO_ENCONTRADA, status.HTTP_404_NOT_FOUND)
         return resposta_ok(
             "Despesa obtida com sucesso.",
-            dict(self.get_serializer(despesa).data),
+            self._com_compartilhamento(despesa, self.get_serializer(despesa).data),
         )
 
     @extend_schema(
@@ -167,6 +226,10 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
             dados,
             ["forma_pagamento", "valor", "numero_parcelas", "cartao", "data"],
         )
+        mudou_divisao = campos_alterados(despesa, dados, CAMPOS_DA_DIVISAO)
+        presente, divisao, erros = self._ler_compartilhamento(request)
+        if erros:
+            return resposta_erro("Dados inválidos.", status.HTTP_400_BAD_REQUEST, erros)
         extras = {"atualizado_por": request.user}
         if dados.get("repeticao") == Repeticao.VARIAVEL:
             extras["encerrada_em"] = None
@@ -178,10 +241,22 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
                         gerar_parcelas(despesa, por=request.user)
                 elif era_parcelado:
                     remover_parcelas(despesa, por=request.user)
+                self._aplicar_compartilhamento(
+                    despesa, presente, divisao, mudou_divisao, request.user
+                )
         except ErroParcelas as erro:
             return resposta_erro(str(erro), status.HTTP_400_BAD_REQUEST)
+        except ErroDivisao as erro:
+            return resposta_erro(
+                str(erro),
+                status.HTTP_400_BAD_REQUEST,
+                {"compartilhamento": {erro.campo: [str(erro)]}},
+            )
         logger.info("Despesa editada. id=%s", despesa.pk)
-        return resposta_ok("Despesa atualizada.", dict(serializer.data))
+        return resposta_ok(
+            "Despesa atualizada.",
+            self._com_compartilhamento(despesa, serializer.data),
+        )
 
     @extend_schema(
         responses={200: MensagemFinanceiroSerializer, 404: MensagemErroSerializer},

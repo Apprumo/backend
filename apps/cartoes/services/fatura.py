@@ -8,6 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
 
+from apps.amigos.services.compartilhamento import partes_reconhecidas
 from apps.cartoes.enums.situacao_fatura import SituacaoFatura
 from apps.cartoes.helpers.fatura import (
     datas_da_fatura,
@@ -51,7 +52,7 @@ def montar_fatura(cartao, mes, hoje=None):
     fechamento, vencimento = datas_da_fatura(cartao, mes)
     inicio, _ = periodo_da_fatura(cartao, mes)
     total = sum((item.valor for item in itens), ZERO)
-    de_amigos = ZERO
+    de_amigos = partes_reconhecidas(itens)
     return {
         "mes": formatar_mes(mes),
         "periodo_inicio": inicio,

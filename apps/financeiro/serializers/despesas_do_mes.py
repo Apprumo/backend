@@ -16,8 +16,10 @@ class CartaoResumidoSerializer(serializers.Serializer):
 class DespesaDoMesSerializer(serializers.Serializer):
     """Uma despesa num mês (`helpers.ocorrencia.OcorrenciaDespesa`).
 
-    `valor` é o que conta no mês (no parcelado, a parcela).
-    `valor_total` é o da despesa.
+    `valor` é o que conta no mês (no parcelado, a parcela; na compartilhada, a sua
+    parte). `valor_cheio` é o do mês antes da divisão; `valor_total`, o da despesa.
+    `de_amigo`: parte do usuário numa despesa lançada por um amigo (`id` é o da
+    participação; não abre em `/despesas/{id}/`).
     """
 
     id = serializers.UUIDField(source="despesa.id")
@@ -38,6 +40,13 @@ class DespesaDoMesSerializer(serializers.Serializer):
     encerrada_em = CampoMes(source="despesa.encerrada_em")
     cartao = CartaoResumidoSerializer(source="despesa.cartao", allow_null=True)
     parcela = serializers.SerializerMethodField()
+    valor_cheio = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        allow_null=True,
+    )
+    compartilhamento = serializers.JSONField(allow_null=True)
+    de_amigo = serializers.BooleanField()
 
     def get_parcela(self, ocorrencia) -> dict | None:
         if ocorrencia.parcela_numero is None:

@@ -1,5 +1,8 @@
 import logging
 
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
+from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
+from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from django.db import transaction
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import generics, serializers, status, viewsets
@@ -7,9 +10,6 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 
-from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
-from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
-from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from apps.financeiro.helpers.rotas import UUID_REGEX
 from apps.financeiro.serializers.mensagem import MensagemFinanceiroSerializer
 from apps.investimentos.helpers.investimentos import buscar_investimento
@@ -289,5 +289,3 @@ class DemonstrativoViewSet(viewsets.ViewSet, generics.GenericAPIView):
         dados = DemonstrativoSerializer(demonstrativo(request.user)).data
         logger.info("Demonstrativo da carteira. usuario=%s", request.user.pk)
         return resposta_ok("Demonstrativo da carteira.", dados)
-
-

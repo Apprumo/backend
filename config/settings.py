@@ -82,6 +82,9 @@ INSTALLED_APPS = [
     "apps.objetivos",
     "apps.investimentos",
     "apps.painel",
+    "apps.amigos",
+    "apps.contas",
+    "apps.importacoes",
 ]
 
 MIDDLEWARE = [
@@ -173,7 +176,7 @@ STORAGES = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
 

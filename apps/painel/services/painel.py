@@ -4,12 +4,11 @@ Cada número vem do serviço dono dele; aqui só se junta. O layout (quais quadr
 ordem, tamanho, tipo) é a preferência do painel (`/auth/usuario/painel/`).
 """
 
-from datetime import date
 from decimal import Decimal
-from uuid import UUID
 
 from django.utils import timezone
 
+from apps.amigos.services.consultas import montar_amigos
 from apps.cartoes.models import Cartao
 from apps.cartoes.services.fatura import montar_fatura
 from apps.financeiro.helpers.mes import formatar_mes, somar_meses
@@ -72,6 +71,7 @@ def montar_painel(usuario, mes, hoje=None):
     resumo = calcular_resumo(usuario, mes, hoje)
     faturas = _faturas(usuario, mes, hoje)
     carteira = demonstrativo(usuario)
+    amigos = montar_amigos(usuario, hoje)
     return {
         "mes": formatar_mes(mes),
         "resumo": {
@@ -84,8 +84,7 @@ def montar_painel(usuario, mes, hoje=None):
             "saldo_atual": resumo["saldo_atual"],
             "saldo_previsto": resumo["saldo_previsto"],
             "faturas": sum((f["total"] for f in faturas), ZERO),
-            # Amigos chega na Fase 5; até lá a API diz que não há o número.
-            "amigos": None,
+            "amigos": amigos["resumo"]["te_devem"],
         },
         "categorias": resumo["gastos_por_categoria"],
         "proximas": resumo["proximas_a_pagar"],
@@ -96,20 +95,17 @@ def montar_painel(usuario, mes, hoje=None):
             "distribuicao": carteira["distribuicao"],
         },
         "faturas": faturas,
-        "amigos": None,
+        "amigos": {
+            "resumo": amigos["resumo"],
+            "amigos": [
+                {
+                    "id": a["id"],
+                    "nome": a["nome"],
+                    "te_deve": a["te_deve"],
+                    "voce_deve": a["voce_deve"],
+                    "aguardando": a["aguardando"],
+                }
+                for a in amigos["amigos"]
+            ],
+        },
     }
-
-
-def para_json(valor):
-    """Decimal e UUID viram texto; data vira ISO. O cliente nunca recebe float."""
-    if isinstance(valor, dict):
-        return {chave: para_json(item) for chave, item in valor.items()}
-    if isinstance(valor, list | tuple):
-        return [para_json(item) for item in valor]
-    if isinstance(valor, Decimal):
-        return str(valor)
-    if isinstance(valor, UUID):
-        return str(valor)
-    if isinstance(valor, date):
-        return valor.isoformat()
-    return valor

@@ -53,10 +53,10 @@ Rotas com `/` (ex.: `/entrar`) são do **Angular**. Rotas com `/auth/` ou `/desp
 | J23 | Instalar o app (PC, Android, iPhone) | Transversal | Só frontend | (todas) |
 | J24 | Acesso rápido (biometria / senha do celular) | Transversal | Só domínio | `/entrar`, `/conta` |
 | J25 | Fatura do cartão | Fase 2 | Pronto (API e telas) | `/cartoes/:id` |
-| J26 | Amigos | Fase 5 | Só domínio | `/amigos` |
-| J27 | Despesa compartilhada e acertos | Fase 5 | Só domínio | `/despesas/nova`, `/despesas/:id`, `/amigos` |
-| J28 | Contas bancárias | Fase 5 | Só domínio | `/contas`, `/contas/nova`, `/contas/:id/editar` |
-| J29 | Importar extrato ou fatura | Fase 5 | Só domínio | `/importar`, `/importar/revisar` |
+| J26 | Amigos | Fase 5 | Pronto (API e telas) | `/amigos` |
+| J27 | Despesa compartilhada e acertos | Fase 5 | Pronto (API e telas) | `/despesas/nova`, `/despesas/:id`, `/amigos` |
+| J28 | Contas bancárias | Fase 5 | Pronto (API e telas) | `/contas`, `/contas/nova`, `/contas/:id/editar` |
+| J29 | Importar extrato ou fatura | Fase 5 | Pronto (API e telas) | `/importar`, `/importar/revisar/:id` |
 
 Referência visual de todas as telas: protótipo "Apprumo — apresentação do produto" (https://claude.ai/artifact/2ePHjuC2MBYcfvTJvSRGZy). O protótipo usa dados de exemplo; regra e cálculo valem o que está aqui e em `docs/regras_negocio.md`.
 
@@ -976,7 +976,7 @@ Entrar sem nunca ter senha (cadastro só com passkey). Login social. 2FA.
 
 ## J26 — Amigos
 
-**Selo:** só domínio. Regras: `docs/regras_negocio.md` §7.1, §7.5; permissões em `docs/permissoes.md`.
+**Selo:** pronto (API e telas). Contrato: `docs/api_rest.md` § Amigos e despesas compartilhadas. Regras: `docs/regras_negocio.md` §7.1, §7.5. Convite para e-mail sem conta fica guardado e aparece quando a pessoa entra com esse e-mail. O lembrete fica registrado (sem e-mail por enquanto).
 
 ### Tela `/amigos`
 
@@ -993,7 +993,7 @@ Convite: a resposta é sempre "Convite enviado", exista ou não a conta.
 
 ## J27 — Despesa compartilhada e acertos
 
-**Selo:** só domínio. Regras: `docs/regras_negocio.md` §7.2 a §7.5. Cálculos: `docs/calculos_financeiro.md`.
+**Selo:** pronto (API e telas). Regras: `docs/regras_negocio.md` §7.2 a §7.5. Cálculos: `docs/calculos_financeiro.md`. No body da despesa: `compartilhamento` (`divisao`, `amigos`, `partes`); `null` desfaz.
 
 ### No formulário de despesa (J7)
 
@@ -1022,7 +1022,7 @@ Em `/amigos`, "Registrar acerto": valor (sugerido o devido) e data. Não vira re
 
 ## J28 — Contas bancárias
 
-**Selo:** só domínio. Regras: `docs/regras_negocio.md` §13.1.
+**Selo:** pronto (API e telas). Regras: `docs/regras_negocio.md` §13.1. Nenhum PDF testado ainda: todos os bancos leem OFX e CSV.
 
 | Rota | O que mostra | Ações |
 |---|---|---|
@@ -1035,7 +1035,7 @@ O cadastro de conta **não** fica na tela de importação; lá só se escolhe a 
 
 ## J29 — Importar extrato ou fatura
 
-**Selo:** só domínio. Regras: `docs/regras_negocio.md` §13.2 a §13.4.
+**Selo:** pronto (API e telas). Regras: `docs/regras_negocio.md` §13.2 a §13.4. A revisão é `/importar/revisar/:id`.
 
 ### `/importar`
 

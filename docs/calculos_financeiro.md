@@ -40,16 +40,19 @@ Total por categoria das despesas do mês (no parcelado, a parcela do mês); perc
 
 ## Amigos
 
-- Te deve (por amigo) = partes reconhecidas do amigo − acertos registrados
+- Te deve (por amigo) = partes reconhecidas do amigo nos meses que já chegaram − acertos registrados
 - Aguardando reconhecer = partes dos amigos ainda sem resposta
-- Acerto não é renda nem despesa; não entra no saldo
+- Acerto não é renda nem despesa; não entra no saldo. Abate da despesa mais antiga para a mais nova; acima do devido é recusado
+- Despesa compartilhada no mês (quem lançou): valor do mês − partes reconhecidas dos amigos naquele mês. Aguardando ou não reconhecida: conta inteira
+- Parte do amigo no mês = parte × valor do mês / valor da despesa (parcelado e fixa), 2 casas `ROUND_HALF_UP`. Do lado do amigo entra como a pagar, nos mesmos meses; fica paga conforme os acertos
+- Serviços: `apps/amigos/services/` (`divisao.py`, `compartilhamento.py`, `meses.py`, `saldos.py`)
 
 ## Divisão de despesa compartilhada
 
-- Partes iguais: `parte = truncar(total / pessoas)`; quem lançou fica com `total − parte × (pessoas − 1)`
+- Partes iguais: `parte = truncar(total / pessoas)`; quem lançou fica com `total − parte × (pessoas − 1)`. A simulação (`POST /despesas/simular-divisao/`) usa o mesmo serviço
 - % da renda: `parte_i = total × renda_i / soma das rendas` (rendas do mês de referência); quem lançou fica com o restante para fechar o total
 - Valor de cada um: quem lançou fica com `total − soma das partes dos amigos` (não pode ser negativo)
-- Compra do amigo: amigo(s) com 100%, em partes iguais
+- Compra do amigo: amigo(s) com 100%, em partes iguais (centavos que sobrarem no último); só no cartão
 
 ## Parcelas
 
@@ -98,4 +101,8 @@ Patrimônio total (se a tela pedir, mesmo serviço ou `financeiro` orquestrando)
 
 ## Painel inicial (J21)
 
-`GET /painel/` só junta números dos serviços donos (`apps/painel/services/painel.py`): resumo do mês, gastos por categoria, próximas a pagar, 6 meses (rendas, despesas e sobra = rendas − despesas de cada mês, terminando no mês pedido), objetivos, carteira e faturas do mês por cartão. Faturas do mês (quadrinho) = soma dos totais dessas faturas. Amigos fica `null` até a Fase 5.
+`GET /painel/` só junta números dos serviços donos (`apps/painel/services/painel.py`): resumo do mês, gastos por categoria, próximas a pagar, 6 meses (rendas, despesas e sobra = rendas − despesas de cada mês, terminando no mês pedido), objetivos, carteira e faturas do mês por cartão. Faturas do mês (quadrinho) = soma dos totais dessas faturas. Amigos = quanto os amigos te devem, de `apps/amigos/services/saldos.py`.
+
+## Importação de extrato (J29)
+
+Leitura (`apps/importacoes/services/leitura.py`): OFX e CSV, até 10 MB; PDF recusado até haver banco testado. Classificação (`classificacao.py`) segue §13.3: duplicada (mesma data, valor e descrição) e fora do período não vêm marcadas; conta a pagar do mês com o mesmo valor concilia; entrada com o valor de uma renda do mês concilia; "fatura" com o total de uma fatura do mês paga a fatura; "aplicação" vira aporte no ativo; na fatura, "NN/MM" com parcela de mesmo número e valor concilia, estorno entra com valor negativo no cartão e pagamento marca a fatura anterior como paga. Totais da revisão: despesas = sua parte das linhas que viram despesa − estornos; a receber = partes dos amigos; entradas = rendas.

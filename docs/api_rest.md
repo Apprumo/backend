@@ -88,7 +88,7 @@ Somente leitura. Fórmulas em `docs/calculos_financeiro.md`; o cliente não reca
 - `GET /cartoes/` → `mensagem`, `cartoes[]`: `id`, `nome`, `final` (4 dígitos ou `null`), `limite`, `dia_fechamento`, `dia_vencimento`, `criado_em` e, calculados, `comprometido`, `limite_disponivel`, `fatura_atual` (`mes`, `total`, `situacao`, `data_vencimento`)
 - `POST /cartoes/` — body: `nome`, `final` (opcional), `limite`, `dia_fechamento`, `dia_vencimento` (1 a 31) → 201. Número completo, validade e código nunca são aceitos nem guardados.
 - `GET /cartoes/{id}/`, `PATCH /cartoes/{id}/`, `DELETE /cartoes/{id}/` (exclusão lógica: compras lançadas ficam; faturas depois do mês da exclusão deixam de existir)
-- `GET /cartoes/{id}/faturas/{AAAA-MM}/` → `mes`, `periodo_inicio`, `data_fechamento`, `data_vencimento`, `situacao` (`aberta`, `fechada_a_pagar`, `paga`, `atrasada`), `total`, `sua_parte`, `de_amigos` (0 até a Fase 5), `lancamentos[]` (`id` da despesa, `descricao`, `observacao`, `categoria`, `data` da compra, `valor` no mês, `tipo` `compra`/`parcela`/`fixa`, `parcela` {`numero`, `total`} ou `null`)
+- `GET /cartoes/{id}/faturas/{AAAA-MM}/` → `mes`, `periodo_inicio`, `data_fechamento`, `data_vencimento`, `situacao` (`aberta`, `fechada_a_pagar`, `paga`, `atrasada`), `total`, `sua_parte`, `de_amigos` (partes reconhecidas de amigos), `lancamentos[]` (`id` da despesa, `descricao`, `observacao`, `categoria`, `data` da compra, `valor` no mês, `tipo` `compra`/`parcela`/`fixa`, `parcela` {`numero`, `total`} ou `null`)
 - `POST /cartoes/{id}/faturas/{AAAA-MM}/pagar/` e `/desfazer-pagamento/` → 200 com a fatura
 
 O mês da fatura é o do **vencimento**. Se o dia de vencimento for maior que o de fechamento, fecha e vence no mesmo mês; senão, vence no mês seguinte ao fechamento. Compra até o dia do fechamento cai na fatura dele; depois, na seguinte (`apps/cartoes/helpers/fatura.py`).
@@ -140,40 +140,41 @@ Ativo de outro usuário → 404. Sem `usuario` no payload. Regras em `docs/regra
 
 ### Painel inicial (J21)
 
-- `GET /painel/?mes=AAAA-MM` (sem `mes`, o atual) → `mes`, `resumo` (`rendas`, `despesas`, `pagas`, `a_pagar`, `guardado`, `investido`, `saldo_atual`, `saldo_previsto`, `faturas`, `amigos` = `null` até a Fase 5), `categorias[]`, `proximas[]`, `seis_meses[]` (`mes`, `rendas`, `despesas`, `sobra`), `objetivos[]` (`id`, `nome`, `tipo`, `status`, `guardado`, `valor_alvo`, `progresso`), `carteira` (`totais`, `distribuicao`), `faturas[]` (`cartao`, `total`, `situacao`, `data_vencimento`), `amigos` (`null`). Valores como string decimal. 400 com mês inválido
+- `GET /painel/?mes=AAAA-MM` (sem `mes`, o atual) → `mes`, `resumo` (`rendas`, `despesas`, `pagas`, `a_pagar`, `guardado`, `investido`, `saldo_atual`, `saldo_previsto`, `faturas`, `amigos` = quanto os amigos te devem), `categorias[]`, `proximas[]`, `seis_meses[]` (`mes`, `rendas`, `despesas`, `sobra`), `objetivos[]` (`id`, `nome`, `tipo`, `status`, `guardado`, `valor_alvo`, `progresso`), `carteira` (`totais`, `distribuicao`), `faturas[]` (`cartao`, `total`, `situacao`, `data_vencimento`), `amigos` (`resumo` e `amigos[]` com saldos). Valores como string decimal. 400 com mês inválido
 - O layout (quadros, ordem, tamanho, tipo, modelo, quadrinhos e gráfico da carteira) é a preferência `GET`/`PATCH /auth/usuario/painel/` (acima)
 
 Campos do payload em português (`valor`, `data_vencimento`, `usuario` nunca enviado pelo cliente — vem de `request.user`).
 
----
-
-## Propostas (ainda não implementadas — fechar no PLAN de cada jornada)
-
-Rotas que as telas do protótipo precisam. Nada abaixo existe ainda; o front não usa até o PLAN fechar campos e status. Regras em `docs/regras_negocio.md`; jornadas em `docs/jornadas.md`.
-
-### Despesas compartilhadas na lista e na fatura (J27)
-
-- `GET /despesas/?mes=AAAA-MM` passa a trazer `valor_sua_parte` e o resumo do compartilhamento; a fatura passa a preencher `de_amigos`
-
 ### Amigos e despesas compartilhadas (J26, J27)
 
-- `GET /amigos/` — amizades aceitas, com `te_deve`, `voce_deve`, `aguardando`
-- `POST /amigos/convites/` — body: `email` → 200 sempre com a mesma `mensagem` (não revela se a conta existe)
-- `GET /amigos/convites/` — enviados e recebidos; `POST /amigos/convites/{id}/aceitar/`, `/recusar/`, `/cancelar/`
-- `POST /amigos/{id}/remover/`
-- `GET /amigos/{id}/despesas/` — despesas compartilhadas com esse amigo
-- `POST /despesas/` com `compartilhada: true`, `amigos: [id]`, `divisao` (`igual`, `renda`, `valor`, `amigo`) e `partes` (só em `valor`)
-- `POST /despesas/simular-divisao/` — devolve as partes (e percentuais, na renda) sem salvar, para a tela mostrar antes de salvar
-- `GET /compartilhadas/recebidas/` — pedidos para o usuário reconhecer
-- `POST /compartilhadas/{id}/reconhecer/` — body: `categoria`; `POST /compartilhadas/{id}/nao-reconhecer/`
-- `POST /compartilhadas/{id}/lembrar/`
-- `POST /amigos/{id}/acertos/` — body: `valor`, `data`; 400 se passar do devido
+`{id}` de amigo é o id da amizade (o que `GET /amigos/` devolve). Amigos veem um do outro só nome, e-mail e o que dividiram.
 
-### Contas bancárias e importação (J28, J29)
+- `GET /amigos/` → `resumo` (`te_devem`, `voce_deve`, `aguardando`, `para_responder`), `amigos[]` (`id`, `nome`, `email`, `te_deve`, `voce_deve`, `aguardando`), `convites_enviados[]` (`id`, `email`, `criado_em`), `convites_recebidos[]` (`id`, `nome`, `email`, `criado_em`)
+- `POST /amigos/convites/` — body: `email` → 200 sempre com a mesma `mensagem` (não revela se a conta existe; o próprio e-mail → 400). Convite para e-mail sem conta aparece para quem criar conta com ele
+- `POST /amigos/convites/{id}/aceitar/`, `/recusar/` (quem foi convidado), `/cancelar/` (quem convidou)
+- `POST /amigos/{id}/remover/` — o que aguardava resposta é cancelado e volta inteiro para quem lançou
+- `GET /amigos/{id}/despesas/` → `amigo`, `te_deve`, `voce_deve`, `aguardando`, `despesas[]` (`id` da despesa quando `quem_lancou` = `voce`, senão da participação; `descricao`, `data`, `valor_total`, `parte`, `divisao`, `situacao`, `devido`), `acertos[]` (`valor`, `data`, `quem_recebeu`)
+- `POST /amigos/{id}/acertos/` — body: `valor`, `data` (padrão hoje) → quem recebeu registra; 400 em `erros.valor` acima do devido. Não é renda
+- `POST /despesas/` e `PATCH /despesas/{id}/` aceitam `compartilhamento`: `divisao` (`igual`, `renda`, `valor`, `amigo`), `amigos` (ids de amizade aceita), `partes` (`{id: valor}`, só em `valor`); `null` desfaz. A resposta (e `GET /despesas/{id}/`) traz `compartilhamento` (`divisao`, `sua_parte`, `participantes[]`: `amigo`, `valor_parte`, `percentual`, `situacao`, `respondido_em`). Mudar valor, data, forma, parcelas ou cartão refaz as partes e todos voltam a "aguardando". 400 em `erros.compartilhamento` (ex.: sem renda no mês na divisão por renda; compra do amigo fora do cartão; partes acima do total)
+- `POST /despesas/simular-divisao/` — body: `valor`, `data`, `forma_pagamento`, `divisao`, `amigos`, `partes` → `sua_parte`, `partes[]` (`amigo` {`id`, `nome`}, `valor`, `percentual`). Não salva
+- `GET /despesas/?mes=` traz em cada linha `valor` (a sua parte), `valor_cheio` (antes da divisão), `compartilhamento` (`divisao`, `lancado_por`, `participantes[]` com `nome` e `situacao`) e `de_amigo` (sua parte numa despesa de amigo; `id` é o da participação e não abre em `/despesas/{id}/`)
+- `GET /compartilhadas/recebidas/` → `pedidos[]` (`id`, `de`, `despesa`, `divisao`, `sua_parte`, `percentual`, `categoria_sugerida`, `lembrete_enviado_em`)
+- `POST /compartilhadas/{id}/reconhecer/` — body: `categoria` (sua); `POST /compartilhadas/{id}/nao-reconhecer/`
+- `GET /compartilhadas/enviadas/` → `pedidos[]` aguardando (`id`, `para`, `despesa`, `parte`, `lembrete_enviado_em`); `POST /compartilhadas/{id}/lembrar/` (registra o lembrete)
 
-- `GET`/`POST /contas-bancarias/`, `PATCH /contas-bancarias/{id}/`, `POST /contas-bancarias/{id}/excluir/`
-- `GET /importacoes/bancos/` — por banco: formatos suportados (PDF só para os testados)
-- `POST /importacoes/` — multipart: `tipo` (`conta`, `fatura`), `conta_bancaria` ou `cartao`, `periodo_inicio`, `periodo_fim`, `arquivo` → 201 com as linhas lidas e a classificação sugerida (o arquivo não é guardado)
-- `POST /importacoes/{id}/confirmar/` — body: linhas marcadas, com correções e compartilhamento → 201
-- `GET /importacoes/` — histórico
+### Contas bancárias (J28)
 
+- `GET /contas-bancarias/` → `contas[]`: `id`, `banco`, `nome_banco`, `tipo` (`corrente`, `digital`, `poupanca`), `apelido`, `formatos` (`ofx`, `csv`, `pdf_conta`, `pdf_fatura`), `ultima_importacao`, `importacoes`, `falta_importar_mes`, `criado_em`
+- `POST /contas-bancarias/` — body: `banco`, `tipo`, `apelido`; `GET`/`PATCH`/`DELETE /contas-bancarias/{id}/` (exclusão lógica; os lançamentos importados continuam)
+- `GET /importacoes/bancos/` → `bancos[]` (`id`, `nome`, `formatos`). PDF só marcado para banco e tipo testados (nenhum por enquanto)
+
+### Importação de extrato e fatura (J29)
+
+- `POST /importacoes/` — multipart: `tipo` (`conta`, `fatura`), `conta` ou `cartao`, `periodo_inicio`, `periodo_fim`, `arquivo` (OFX ou CSV, até 10 MB; PDF → 400 com a dica de OFX/CSV) → 201 em revisão: `linhas[]` (`indice`, `data`, `descricao`, `valor`, `vira`, `situacao`, `selecionada`, `categoria`, `investimento`, `compartilhamento`) e `totais` (`selecionados`, `despesas`, `entradas`, `a_receber`). O arquivo é descartado
+  - `vira` na conta: `despesa`, `concilia_despesa`, `renda`, `concilia_renda`, `pagar_fatura`, `investimento`, `ignorar`; na fatura: `compra`, `concilia_parcela`, `estorno`, `pagamento_fatura`, `ignorar`
+  - `situacao`: `novo`, `ja_lancado`, `concilia`, `paga_fatura`, `carteira`, `estorno`, `fora`. Tudo vem marcado, menos `ja_lancado` e `fora`
+- `GET /importacoes/{id}/`; `DELETE /importacoes/{id}/` (descarta a revisão)
+- `PATCH /importacoes/{id}/linhas/{indice}/` — `data`, `descricao`, `valor`, `vira`, `categoria`, `investimento`, `selecionada`, `compartilhamento` (como na despesa)
+- `POST /importacoes/{id}/marcar/` — body: `selecionada` (marcar ou desmarcar todas)
+- `POST /importacoes/{id}/confirmar/` → `quantidade`, `compartilhadas`. Linha sem categoria (ou sem ativo, no aporte) → 400 com `erros.linhas` por índice; nada é gravado
+- `GET /importacoes/` → histórico das confirmadas (período, conta ou cartão, `confirmada_em`, `quantidade`)

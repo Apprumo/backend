@@ -25,9 +25,7 @@ class TestePainel(TestCase):
             self.cliente, valor="3000.00", tipo="extra", mes_referencia=self.mes
         )
         categoria = criar_categoria(self.cliente)
-        criar_despesa(
-            self.cliente, categoria, valor="200.00", data=f"{self.mes}-01"
-        )
+        criar_despesa(self.cliente, categoria, valor="200.00", data=f"{self.mes}-01")
         criar_cartao(self.cliente)
         self.cliente.post(
             f"{API}/investimentos/",
@@ -46,7 +44,7 @@ class TestePainel(TestCase):
         self.assertEqual(Decimal(resumo["despesas"]), Decimal("200.00"))
         self.assertEqual(Decimal(resumo["investido"]), Decimal("500.00"))
         self.assertEqual(Decimal(resumo["saldo_previsto"]), Decimal("2300.00"))
-        self.assertIsNone(resumo["amigos"])
+        self.assertEqual(Decimal(resumo["amigos"]), Decimal("0.00"))
         self.assertIsInstance(resumo["rendas"], str)
         self.assertEqual(len(dados["seis_meses"]), 6)
         self.assertEqual(dados["seis_meses"][-1]["mes"], self.mes)

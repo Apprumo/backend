@@ -121,43 +121,56 @@ A fatura não é gravada: período, fechamento, vencimento, total, "sua parte" e
 
 ### Conta bancária
 
+App `contas`. `ContaBancaria`; exclusão lógica (os lançamentos importados continuam).
+
 - usuario
-- banco
+- banco (lista fechada em `apps/contas/helpers/bancos.py`, com os formatos lidos)
 - tipo (`corrente`, `digital`, `poupanca`)
 - apelido
 
 ### Importação de extrato
 
-O arquivo não é guardado.
+App `importacoes`. `Importacao`. O arquivo não é guardado: só as linhas lidas, enquanto a importação está em revisão.
 
 - usuario
 - tipo (`conta`, `fatura`)
-- conta_bancaria ou cartao (um dos dois)
+- conta ou cartao (um dos dois)
 - periodo_inicio, periodo_fim
-- formato (`ofx`, `csv`, `pdf`)
-- quantidade_importada
-- importado_em
+- formato (`ofx`, `csv`)
+- situacao (`revisao`, `confirmada`)
+- linhas (JSON: data, descrição, valor, o que vira, situação, marcada, categoria, ativo, compartilhamento)
+- quantidade (lançamentos criados ou conciliados)
+- confirmada_em
 
 ---
 
 ### Amizade
 
-Um registro por par de usuários.
+App `amigos`. Um convite por par enquanto pendente ou aceito.
 
 - solicitante (usuario)
-- convidado (usuario; o pedido é feito por e-mail, sem revelar se a conta existe)
+- convidado (usuario; nulo enquanto o e-mail não tem conta, e o convite aparece para quem entrar com esse e-mail)
+- email_convidado
 - situacao (`pendente`, `aceita`, `recusada`, `cancelada`, `removida`)
 - respondido_em
 
-### Participação em despesa compartilhada
+### Compartilhamento
 
-Uma por amigo da despesa. A parte de quem lançou é o restante.
+Um por despesa compartilhada (`Compartilhamento`, 1:1 com a despesa). A parte de quem lançou é o restante.
 
 - despesa
+- divisao (`igual`, `renda`, `valor`, `amigo`)
+
+### Participação em despesa compartilhada
+
+`Participacao`, uma por amigo da despesa.
+
+- compartilhamento
+- amizade
 - participante (usuario amigo)
-- valor_parte
+- valor_parte (sobre o valor da despesa; no mês, na proporção do valor do mês)
 - percentual (só na divisão por renda; o amigo vê só isto, nunca a renda)
-- situacao (`aguardando`, `reconhecida`, `nao_reconhecida`)
+- situacao (`aguardando`, `reconhecida`, `nao_reconhecida`, `cancelada`)
 - categoria_participante (escolhida ao reconhecer)
 - respondido_em
 - lembrete_enviado_em
@@ -165,6 +178,7 @@ Uma por amigo da despesa. A parte de quem lançou é o restante.
 
 ### Acerto
 
+- amizade
 - credor (usuario que recebeu)
 - devedor (usuario amigo)
 - valor

@@ -3,7 +3,8 @@
 Guardado no mês = aportes − resgates dos objetivos com data no mês (§10.4).
 Investido no mês = aportes marcados para tirar do saldo − resgates da carteira (§12.6).
 Comprometido = despesas não pagas do mês + parcelas de faturas futuras em aberto.
-Nas próximas a pagar, o que é do cartão aparece agrupado por fatura.
+Nas próximas a pagar, o que é do cartão aparece agrupado por fatura; a parte numa
+despesa de amigo vem com tipo `amigo`.
 """
 
 from decimal import ROUND_HALF_UP, Decimal
@@ -85,9 +86,7 @@ def calcular_resumo(usuario, mes, hoje=None):
     investido_no_mes = calcular_investido(usuario, mes)
 
     saldo_atual = total_rendas - despesas_pagas - guardado_no_mes - investido_no_mes
-    saldo_previsto = (
-        total_rendas - total_despesas - guardado_no_mes - investido_no_mes
-    )
+    saldo_previsto = total_rendas - total_despesas - guardado_no_mes - investido_no_mes
 
     comprometido = despesas_a_pagar + parcelas_futuras_em_aberto(usuario, mes)
 
@@ -121,7 +120,7 @@ def _proximas(ocorrencias):
         if cartao is None:
             linhas.append(
                 {
-                    "tipo": "despesa",
+                    "tipo": "amigo" if item.de_amigo else "despesa",
                     "id": item.despesa.pk,
                     "descricao": item.despesa.descricao,
                     "valor": item.valor,

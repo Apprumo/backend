@@ -3,11 +3,14 @@
 - À vista e conta a pagar: no mês da data (variável) ou todo mês (fixa).
 - No cartão: no mês da fatura em que a compra cai (§8.2); a fixa, em toda fatura.
 - Parcelado: cada parcela no mês da fatura dela (§5.2), com o valor da parcela.
+- Compartilhada: só a parte de quem lançou depois de reconhecida; as partes do
+  usuário em despesas de amigos entram como a pagar ao amigo (§7.4).
 """
 
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.amigos.services.compartilhamento import aplicar_nas_ocorrencias
 from apps.cartoes.services.lancamentos import lancamentos_do_mes
 from apps.financeiro.enums.forma_pagamento import FormaPagamento
 from apps.financeiro.enums.repeticao import Repeticao
@@ -83,5 +86,6 @@ def despesas_do_mes(usuario, mes, hoje=None):
             OcorrenciaDespesa(despesa, mes, data, situacao, despesa.valor)
         )
     ocorrencias.extend(lancamentos_do_mes(usuario, mes, hoje))
+    ocorrencias = aplicar_nas_ocorrencias(usuario, mes, hoje, ocorrencias)
     ocorrencias.sort(key=lambda o: (o.data_no_mes, o.despesa.criado_em))
     return ocorrencias

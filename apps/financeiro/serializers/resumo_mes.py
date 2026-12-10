@@ -14,7 +14,9 @@ class GastoCategoriaSerializer(serializers.Serializer):
 
 
 class ProximaAPagarSerializer(serializers.Serializer):
-    tipo = serializers.CharField(help_text="despesa ou fatura (id do cartão)")
+    tipo = serializers.CharField(
+        help_text="despesa, fatura (id do cartão) ou amigo (id da participação)"
+    )
     id = serializers.UUIDField()
     descricao = serializers.CharField()
     valor = _dinheiro()

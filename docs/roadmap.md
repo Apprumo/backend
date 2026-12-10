@@ -24,10 +24,10 @@ Ordem dos **domínios**. Telas, endpoints e campos por objetivo do usuário: `do
 - painel inicial personalizável — J21 (API pronta: `apps/painel` + preferência do painel)
 
 ## Fase 5
-- amigos — J26
-- despesas compartilhadas e acertos — J27 (depende de J26, J7, J12)
-- contas bancárias — J28
-- importação de extrato e fatura — J29 (depende de J28, J11; usa J27 na revisão)
+- amigos — J26 (API pronta: `apps/amigos`)
+- despesas compartilhadas e acertos — J27 (API pronta)
+- contas bancárias — J28 (API pronta: `apps/contas`)
+- importação de extrato e fatura — J29 (API pronta: `apps/importacoes`)
 
 ## Transversal (depois do MVP de autenticação; posição a confirmar)
 - aparência — J22 (API pronta: `/auth/usuario/aparencia/`)

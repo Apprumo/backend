@@ -35,7 +35,7 @@ def _conferir_saldo(usuario, valor, data, campo="valor"):
     if valor > disponivel:
         raise ErroInvestimento(
             "O valor passa do saldo disponível do mês "
-            f"({_reais(max(disponivel, ZERO))}). Desmarque \"Tirar do saldo do mês\" "
+            f'({_reais(max(disponivel, ZERO))}). Desmarque "Tirar do saldo do mês" '
             "se o dinheiro não saiu da sua conta.",
             campo,
         )
