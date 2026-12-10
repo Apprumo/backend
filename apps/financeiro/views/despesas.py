@@ -1,8 +1,5 @@
 import logging
 
-from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
-from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
-from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from django.db import transaction
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import generics, serializers, status, viewsets
@@ -18,8 +15,15 @@ from apps.amigos.services.compartilhamento import (
     resumo,
 )
 from apps.amigos.services.divisao import ErroDivisao
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
+from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
 from apps.comum.helpers.para_json import para_json
-from apps.financeiro.enums.forma_pagamento import FORMAS_NO_CARTAO, FormaPagamento
+from apps.comum.helpers.resposta import resposta_erro, resposta_ok
+from apps.financeiro.enums.forma_pagamento import (
+    FORMAS_NO_CARTAO,
+    FORMAS_PAGAS_NA_HORA,
+    FormaPagamento,
+)
 from apps.financeiro.enums.repeticao import Repeticao
 from apps.financeiro.helpers.despesas import (
     buscar_despesa,
@@ -284,9 +288,9 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
         if despesa is None:
             logger.warning("Despesa não encontrada. id=%s", pk)
             return resposta_erro(MENSAGEM_NAO_ENCONTRADA, status.HTTP_404_NOT_FOUND)
-        if despesa.forma_pagamento == FormaPagamento.A_VISTA:
+        if despesa.forma_pagamento in FORMAS_PAGAS_NA_HORA:
             return resposta_erro(
-                "Despesa à vista já nasce paga.",
+                "Despesa à vista ou no vale já nasce paga.",
                 status.HTTP_400_BAD_REQUEST,
             )
         if despesa.forma_pagamento in FORMAS_NO_CARTAO:
@@ -329,9 +333,9 @@ class DespesaViewSet(viewsets.ViewSet, generics.GenericAPIView):
         if despesa is None:
             logger.warning("Despesa não encontrada. id=%s", pk)
             return resposta_erro(MENSAGEM_NAO_ENCONTRADA, status.HTTP_404_NOT_FOUND)
-        if despesa.forma_pagamento == FormaPagamento.A_VISTA:
+        if despesa.forma_pagamento in FORMAS_PAGAS_NA_HORA:
             return resposta_erro(
-                "Despesa à vista é sempre paga.",
+                "Despesa à vista ou no vale é sempre paga.",
                 status.HTTP_400_BAD_REQUEST,
             )
         if despesa.forma_pagamento in FORMAS_NO_CARTAO:

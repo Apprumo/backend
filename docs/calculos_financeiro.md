@@ -27,6 +27,15 @@ Rendas do mês − despesas pagas − guardado no mês − investido no mês
 
 (Não há marca de "renda recebida": a renda do mês conta inteira.)
 
+## Vale alimentação/refeição
+
+Renda com `no_vale` e despesa com forma `vale` ficam fora de total de rendas, total de despesas, pagas, a pagar, saldo atual, saldo previsto e comprometido. Elas formam um saldo separado:
+
+- Vale do mês: rendas = soma das rendas no vale; despesas = soma das despesas no vale; saldo = rendas − despesas
+- A despesa no vale nasce paga (como a à vista)
+- Gastos por categoria contam tudo (conta + vale); a base do percentual é total de despesas + despesas no vale
+- Gastos fixos atuais (reserva de emergência) contam as fixas no vale
+
 ## Saldo Previsto
 Rendas do mês − total de despesas − guardado no mês − investido no mês
 
@@ -80,7 +89,7 @@ Serviços: `apps/cartoes/services/fatura.py` e `lancamentos.py`; parcelas em `ap
 - Reserva de emergência (modelo N meses) = gastos fixos atuais × N; personalizada = maior entre (gastos fixos × N) e o valor fixo informado
 - Simulador: valor por objetivo = renda do mês × percentual; meses até terminar = teto(falta / valor); `passa_da_sobra` quando o total passa de rendas − despesas do mês
 - Concluído = guardado ≥ alvo (calculado, não gravado); progresso limitado a 100
-- Aporte ≤ saldo atual do mês; resgate ≤ guardado. Excluir o objetivo devolve o guardado ao saldo (resgate de origem `exclusao`)
+- Aporte ≤ saldo atual do mês; resgate ≤ guardado. Aporte "já estava guardado" (`tira_do_saldo=false`, origem `saldo_inicial`, ou `ja_guardado` na criação) soma no guardado, mas não confere o saldo nem entra no guardado no mês. Excluir o objetivo devolve o guardado ao saldo (resgate de origem `exclusao`)
 - Guardar todo mês: confirmar (ou "outro valor") gera o aporte do mês; "não enviei" não gera nada; corrigir troca o aporte
 
 Serviços: `apps/objetivos/services/` (`calculos.py`, `movimentos.py`, `aportes.py`, `simulador.py`, `guardar_todo_mes.py`). O guardado no mês do resumo vem de `movimentos.guardado_no_mes`.
@@ -105,4 +114,4 @@ Patrimônio total (se a tela pedir, mesmo serviço ou `financeiro` orquestrando)
 
 ## Importação de extrato (J29)
 
-Leitura (`apps/importacoes/services/leitura.py`): OFX e CSV, até 10 MB; PDF recusado até haver banco testado. Classificação (`classificacao.py`) segue §13.3: duplicada (mesma data, valor e descrição) e fora do período não vêm marcadas; conta a pagar do mês com o mesmo valor concilia; entrada com o valor de uma renda do mês concilia; "fatura" com o total de uma fatura do mês paga a fatura; "aplicação" vira aporte no ativo; na fatura, "NN/MM" com parcela de mesmo número e valor concilia, estorno entra com valor negativo no cartão e pagamento marca a fatura anterior como paga. Totais da revisão: despesas = sua parte das linhas que viram despesa − estornos; a receber = partes dos amigos; entradas = rendas.
+Leitura (`apps/importacoes/services/leitura.py`): OFX, CSV e .xlsx (todas as abas; zip + XML, sem biblioteca extra), até 10 MB; PDF recusado até haver banco testado. Classificação (`classificacao.py`) segue §13.3: duplicada (mesma data, valor e descrição) e fora do período não vêm marcadas; conta a pagar do mês com o mesmo valor concilia; entrada com o valor de uma renda do mês concilia; "fatura" com o total de uma fatura do mês paga a fatura; "aplicação" vira aporte no ativo; na fatura, "NN/MM" com parcela de mesmo número e valor concilia, estorno entra com valor negativo no cartão e pagamento marca a fatura anterior como paga. Planilha: entrada/saída pela coluna `tipo`, pelo sinal do valor ou, sem negativos, tudo é saída; "vale" (forma, tipo, categoria ou descrição) vira `despesa_vale`/`renda_vale`; a categoria é casada pelo nome, sem diferenciar maiúsculas, ou criada ao confirmar. Totais da revisão: despesas = sua parte das linhas que viram despesa − estornos; a receber = partes dos amigos; entradas = rendas.

@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
+from apps.financeiro.models import Categoria
 from apps.financeiro.tests.apoio import (
     API,
     cliente_autenticado,
@@ -10,6 +11,7 @@ from apps.financeiro.tests.apoio import (
     criar_categoria,
     criar_despesa,
 )
+from apps.importacoes.tests.planilha import fazer_xlsx
 
 URL = f"{API}/importacoes/"
 
@@ -138,3 +140,75 @@ class TesteImportacao(TestCase):
         )
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("conta", resposta.data["erros"])
+
+
+class TestePlanilha(TestCase):
+    """Controle antigo em .xlsx: várias abas, categoria e tipo nas colunas."""
+
+    def setUp(self):
+        self.cliente = cliente_autenticado("ana@exemplo.com")
+        self.casa = criar_categoria(self.cliente, "Casa")
+        conteudo = fazer_xlsx(
+            {
+                "Jan 2099": [
+                    ["Meu controle"],
+                    ["Data", "Descrição", "Categoria", "Tipo", "Valor"],
+                    ["10/01/2099", "Aluguel", "casa", "Despesa", 1500],
+                    ["10/01/2099", "Padaria", "Padaria e café", "Despesa", 30.5],
+                    ["05/01/2099", "Salário", "", "Receita", "5.000,00"],
+                    ["", "Total", "", "", 6530.5],
+                ],
+                "Fev 2099": [
+                    ["Dia", "Item", "Valor", "Forma"],
+                    ["2099-02-03", "Feira", 120, "VR"],
+                ],
+            }
+        )
+        self.resposta = self.cliente.post(
+            URL,
+            {
+                "tipo": "planilha",
+                "arquivo": SimpleUploadedFile("controle.xlsx", conteudo),
+            },
+            format="multipart",
+        )
+
+    def test_le_todas_as_abas_e_classifica(self):
+        self.assertEqual(self.resposta.status_code, 201)
+        dados = self.resposta.data
+        self.assertEqual(dados["periodo_inicio"], "2099-01-05")
+        self.assertEqual(dados["periodo_fim"], "2099-02-03")
+        vira = {linha["descricao"]: linha for linha in dados["linhas"]}
+        self.assertEqual(vira["Salário"]["vira"], "renda")
+        self.assertEqual(vira["Aluguel"]["categoria"], str(self.casa))
+        self.assertEqual(vira["Padaria"]["categoria_nome"], "Padaria e café")
+        self.assertEqual(vira["Feira"]["vira"], "despesa_vale")
+        self.assertNotIn("Total", vira)
+
+    def test_confirma_criando_a_categoria_nova(self):
+        id_ = self.resposta.data["id"]
+        confirmada = self.cliente.post(f"{URL}{id_}/confirmar/")
+        self.assertEqual(confirmada.status_code, 200)
+        self.assertEqual(confirmada.data["quantidade"], 4)
+        self.assertTrue(Categoria.objects.filter(nome="Padaria e café").exists())
+        janeiro = self.cliente.get(f"{API}/resumo-mes/", {"mes": "2099-01"}).data
+        self.assertEqual(Decimal(janeiro["total_rendas"]), Decimal("5000.00"))
+        self.assertEqual(Decimal(janeiro["total_despesas"]), Decimal("1530.50"))
+        fevereiro = self.cliente.get(f"{API}/resumo-mes/", {"mes": "2099-02"}).data
+        self.assertEqual(Decimal(fevereiro["vale"]["despesas"]), Decimal("120.00"))
+        self.assertEqual(Decimal(fevereiro["total_despesas"]), Decimal("0.00"))
+
+    def test_corrigir_troca_o_que_a_linha_vira(self):
+        id_ = self.resposta.data["id"]
+        linha = next(
+            item
+            for item in self.resposta.data["linhas"]
+            if item["descricao"] == "Feira"
+        )
+        corrigida = self.cliente.patch(
+            f"{URL}{id_}/linhas/{linha['indice']}/",
+            {"vira": "despesa", "categoria": str(self.casa)},
+            format="json",
+        )
+        self.assertEqual(corrigida.status_code, 200)
+        self.assertEqual(corrigida.data["linhas"][linha["indice"]]["vira"], "despesa")

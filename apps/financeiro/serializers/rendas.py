@@ -17,6 +17,7 @@ class RendaSerializer(serializers.ModelSerializer):
             "descricao",
             "valor",
             "tipo",
+            "no_vale",
             "mes_referencia",
             "encerrada_em",
             "criado_em",

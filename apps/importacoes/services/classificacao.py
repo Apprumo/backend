@@ -14,7 +14,7 @@ from apps.cartoes.models import Cartao
 from apps.cartoes.services.fatura import montar_fatura
 from apps.financeiro.enums.forma_pagamento import FormaPagamento
 from apps.financeiro.helpers.mes import primeiro_dia
-from apps.financeiro.models import Despesa, PagamentoDespesa
+from apps.financeiro.models import Categoria, Despesa, PagamentoDespesa
 from apps.financeiro.services.despesas_do_mes import ocorre_no_mes
 from apps.financeiro.services.rendas_do_mes import rendas_do_mes
 from apps.investimentos.enums.tipos import StatusAtivo
@@ -33,7 +33,27 @@ VIRA_CONTA = (
     "ignorar",
 )
 VIRA_FATURA = ("compra", "concilia_parcela", "estorno", "pagamento_fatura", "ignorar")
-VIRAM_DESPESA = ("despesa", "compra")
+VIRA_PLANILHA = ("despesa", "despesa_vale", "renda", "renda_vale", "ignorar")
+VIRAM_DESPESA = ("despesa", "compra", "despesa_vale")
+VIRAM_RENDA = ("renda", "renda_vale", "concilia_renda")
+
+PALAVRAS_ENTRADA = ("receita", "entrada", "renda", "crédito", "credito", "salário")
+PALAVRAS_SAIDA = ("despesa", "saída", "saida", "gasto", "débito", "debito", "conta")
+PALAVRAS_VALE = {
+    "va",
+    "vr",
+    "vale",
+    "alimentação",
+    "alimentacao",
+    "refeição",
+    "refeicao",
+    "ticket",
+    "alelo",
+    "sodexo",
+    "pluxee",
+    "caju",
+    "flash",
+}
 
 PALAVRAS_FATURA = ("fatura", "pagto cartao", "pagamento cartao", "pag cartao")
 PALAVRAS_INVESTIMENTO = ("aplic", "invest", "cdb", "tesouro", "lci", "lca")
@@ -116,6 +136,7 @@ def _linha(indice, bruta, **campos):
         "mes_referencia": None,
         "investimento": None,
         "compartilhamento": None,
+        "categoria_nome": None,
     }
     linha.update(campos)
     return linha
@@ -222,11 +243,63 @@ def _da_fatura(usuario, cartao, indice, bruta):
     )
 
 
+def _eh_vale(bruta):
+    texto = f"{bruta.get('tipo', '')} {bruta.get('forma', '')}".lower()
+    return bool(PALAVRAS_VALE & set(re.findall(r"\w+", texto)))
+
+
+def _eh_entrada(bruta, sem_sinal):
+    tipo = bruta.get("tipo", "").lower()
+    if _tem(tipo, PALAVRAS_ENTRADA):
+        return True
+    if _tem(tipo, PALAVRAS_SAIDA):
+        return False
+    # Planilha só de gastos (tudo positivo e sem coluna de tipo): tudo é saída.
+    return not sem_sinal and bruta["valor"] > ZERO
+
+
+def _da_planilha(usuario, indice, bruta, sem_sinal, categorias):
+    valor = abs(bruta["valor"])
+    data, descricao = bruta["data"], bruta["descricao"]
+    vale = _eh_vale(bruta)
+    if _eh_entrada(bruta, sem_sinal):
+        repetida = any(
+            r.valor == valor and r.descricao.lower() == descricao.lower()
+            for r in rendas_do_mes(usuario, primeiro_dia(data))
+        )
+        if repetida:
+            return _linha(indice, bruta, situacao="ja_lancado", selecionada=False)
+        return _linha(indice, bruta, vira="renda_vale" if vale else "renda")
+    if _ja_lancada(usuario, data, valor, descricao):
+        return _linha(indice, bruta, situacao="ja_lancado", selecionada=False)
+    nome = bruta.get("categoria")
+    categoria = categorias.get(nome.lower()) if nome else None
+    if categoria is None and not nome:
+        categoria = sugerir_categoria(usuario, descricao)
+    return _linha(
+        indice,
+        bruta,
+        vira="despesa_vale" if vale else "despesa",
+        categoria=categoria,
+        categoria_nome=None if categoria else nome,
+    )
+
+
 def classificar(importacao, brutas):
     linhas = []
+    # Sem nenhum valor negativo, linha sem "tipo" é gasto (planilha de despesas).
+    sem_sinal = all(b["valor"] >= ZERO for b in brutas)
+    categorias = {
+        c.nome.lower(): str(c.pk)
+        for c in Categoria.objects.filter(usuario=importacao.usuario)
+    }
     for indice, bruta in enumerate(sorted(brutas, key=lambda b: b["data"])):
         if not importacao.periodo_inicio <= bruta["data"] <= importacao.periodo_fim:
             linhas.append(_linha(indice, bruta, situacao="fora", selecionada=False))
+        elif importacao.tipo == "planilha":
+            linhas.append(
+                _da_planilha(importacao.usuario, indice, bruta, sem_sinal, categorias)
+            )
         elif importacao.tipo == "fatura":
             linhas.append(
                 _da_fatura(importacao.usuario, importacao.cartao, indice, bruta)
@@ -279,7 +352,7 @@ def totais(importacao):
             a_receber += amigos
         elif linha["vira"] == "estorno":
             despesas -= Decimal(linha["valor"])
-        elif linha["vira"] in ("renda", "concilia_renda"):
+        elif linha["vira"] in VIRAM_RENDA:
             entradas += Decimal(linha["valor"])
     return {
         "selecionados": len(selecionadas),

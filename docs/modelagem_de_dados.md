@@ -37,7 +37,7 @@ Entidade `SessaoEncerrada` (app `autenticacao`). Gravada pelo "Sair": o access d
 
 ### Categoria
 
-App `financeiro`. Não pode ser excluída enquanto tiver despesas.
+App `financeiro`. Não pode ser excluída enquanto tiver despesas. Cada usuário novo recebe as categorias padrão (`apps/financeiro/helpers/categorias_padrao.py`, via sinal no cadastro; a migração `0003` cria para quem já tinha conta).
 
 - usuario
 - nome (até 80; único por usuário entre as não excluídas, sem diferenciar maiúsculas)
@@ -53,7 +53,7 @@ App `financeiro`. Campos marcados *(fase)* ainda não existem no banco.
 - descricao (até 120)
 - observacao (opcional, até 500)
 - valor (total; no parcelado, o total da compra)
-- forma_pagamento (`a_vista`, `conta_a_pagar`, `cartao`, `parcelado`)
+- forma_pagamento (`a_vista`, `conta_a_pagar`, `cartao`, `parcelado`, `vale`)
 - repeticao (`variavel`, `fixa`)
 - data (pagamento ou vencimento, conforme a forma; na fixa, a primeira ocorrência)
 - encerrada_em (só na fixa: primeiro dia do último mês em que vale; nulo = continua)
@@ -94,6 +94,7 @@ App `financeiro`.
 - descricao (até 120)
 - valor
 - tipo (`fixa`, `extra`)
+- no_vale (vale alimentação/refeição; padrão falso)
 - mes_referencia (mês e ano, guardado como o primeiro dia; de 2000 a 2100)
 - encerrada_em (só na fixa: primeiro dia do último mês em que vale; nulo = continua)
 
@@ -133,12 +134,12 @@ App `contas`. `ContaBancaria`; exclusão lógica (os lançamentos importados con
 App `importacoes`. `Importacao`. O arquivo não é guardado: só as linhas lidas, enquanto a importação está em revisão.
 
 - usuario
-- tipo (`conta`, `fatura`)
-- conta ou cartao (um dos dois)
+- tipo (`conta`, `fatura`, `planilha`)
+- conta ou cartao (um dos dois; nenhum na planilha)
 - periodo_inicio, periodo_fim
-- formato (`ofx`, `csv`)
+- formato (`ofx`, `csv`, `xlsx`)
 - situacao (`revisao`, `confirmada`)
-- linhas (JSON: data, descrição, valor, o que vira, situação, marcada, categoria, ativo, compartilhamento)
+- linhas (JSON: data, descrição, valor, o que vira, situação, marcada, categoria, categoria nova da planilha, ativo, compartilhamento)
 - quantidade (lançamentos criados ou conciliados)
 - confirmada_em
 
@@ -210,7 +211,8 @@ Valor guardado, média mensal, progresso, previsão e `concluido` (guardado ≥ 
 - tipo (`aporte`, `resgate`)
 - valor
 - data
-- origem (`manual`, `guardar_todo_mes`, `exclusao`)
+- origem (`manual`, `guardar_todo_mes`, `exclusao`, `saldo_inicial`)
+- tira_do_saldo (padrão verdadeiro; falso no dinheiro que já estava guardado antes do app)
 
 Guardado = aportes − resgates (`MovimentacaoObjetivo`).
 ### Plano de guardar todo mês

@@ -29,6 +29,12 @@ Ordem dos **domínios**. Telas, endpoints e campos por objetivo do usuário: `do
 - contas bancárias — J28 (API pronta: `apps/contas`)
 - importação de extrato e fatura — J29 (API pronta: `apps/importacoes`)
 
+## Ajustes de uso
+- vale alimentação/refeição com saldo separado (API pronta: forma `vale`, renda `no_vale`, `resumo.vale`)
+- dinheiro guardado antes do app nos objetivos (API pronta: `ja_guardado`, `tira_do_saldo`)
+- importação de planilha .xlsx (API pronta: `tipo=planilha`)
+- categorias padrão no cadastro (API pronta)
+
 ## Transversal (depois do MVP de autenticação; posição a confirmar)
 - aparência — J22 (API pronta: `/auth/usuario/aparencia/`)
 - preferência do painel — parte de J21 (API pronta: `/auth/usuario/painel/` e `GET /painel/?mes=`)

@@ -1,15 +1,15 @@
 import logging
 
-from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
-from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
-from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from django.db.models import Count, Max
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
 
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
+from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
 from apps.comum.helpers.para_json import para_json
+from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from apps.contas.helpers.bancos import NOME_DO_BANCO, formatos
 from apps.contas.models import ContaBancaria
 from apps.contas.serializers.contas import ContaBancariaSerializer

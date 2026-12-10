@@ -1,6 +1,7 @@
 """Totais e saldos do mês (docs/calculos_financeiro.md). Única fonte destes números.
 
 Guardado no mês = aportes − resgates dos objetivos com data no mês (§10.4).
+Vale (VA/VR): rendas e despesas no vale ficam num saldo à parte (§4.4, §6.3).
 Investido no mês = aportes marcados para tirar do saldo − resgates da carteira (§12.6).
 Comprometido = despesas não pagas do mês + parcelas de faturas futuras em aberto.
 Nas próximas a pagar, o que é do cartão aparece agrupado por fatura; a parte numa
@@ -11,6 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
 
+from apps.financeiro.enums.forma_pagamento import FormaPagamento
 from apps.financeiro.enums.situacao_despesa import SituacaoDespesa
 from apps.financeiro.helpers.mes import formatar_mes
 from apps.financeiro.services.despesas_do_mes import despesas_do_mes
@@ -62,10 +64,19 @@ def _gastos_por_categoria(ocorrencias, total_despesas):
     return resultado
 
 
+def _no_vale(ocorrencia):
+    return ocorrencia.despesa.forma_pagamento == FormaPagamento.VALE
+
+
 def calcular_resumo(usuario, mes, hoje=None):
     hoje = hoje or timezone.localdate()
-    ocorrencias = despesas_do_mes(usuario, mes, hoje)
-    rendas = rendas_do_mes(usuario, mes)
+    todas = despesas_do_mes(usuario, mes, hoje)
+    todas_rendas = rendas_do_mes(usuario, mes)
+    # O vale (VA/VR) tem saldo próprio: não entra nos totais nem no saldo da conta.
+    ocorrencias = [o for o in todas if not _no_vale(o)]
+    rendas = [r for r in todas_rendas if not r.no_vale]
+    vale_rendas = sum((r.valor for r in todas_rendas if r.no_vale), ZERO)
+    vale_despesas = sum((o.valor for o in todas if _no_vale(o)), ZERO)
 
     total_rendas = sum((renda.valor for renda in rendas), ZERO)
     total_despesas = sum((item.valor for item in ocorrencias), ZERO)
@@ -102,9 +113,17 @@ def calcular_resumo(usuario, mes, hoje=None):
         "saldo_atual": dinheiro(saldo_atual),
         "saldo_previsto": dinheiro(saldo_previsto),
         "comprometido": dinheiro(comprometido),
-        "quantidade_despesas": len(ocorrencias),
-        "quantidade_rendas": len(rendas),
-        "gastos_por_categoria": _gastos_por_categoria(ocorrencias, total_despesas),
+        "quantidade_despesas": len(todas),
+        "quantidade_rendas": len(todas_rendas),
+        "vale": {
+            "rendas": dinheiro(vale_rendas),
+            "despesas": dinheiro(vale_despesas),
+            "saldo": dinheiro(vale_rendas - vale_despesas),
+        },
+        # Gastos por categoria juntam conta e vale: mostram para onde foi tudo.
+        "gastos_por_categoria": _gastos_por_categoria(
+            todas, total_despesas + vale_despesas
+        ),
         "proximas_a_pagar": _proximas(ocorrencias),
     }
 

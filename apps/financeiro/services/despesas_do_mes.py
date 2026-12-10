@@ -1,6 +1,6 @@
 """Despesas que valem num mês, com o valor do mês e a situação calculada (§4.3).
 
-- À vista e conta a pagar: no mês da data (variável) ou todo mês (fixa).
+- À vista, conta a pagar e no vale: no mês da data (variável) ou todo mês (fixa).
 - No cartão: no mês da fatura em que a compra cai (§8.2); a fixa, em toda fatura.
 - Parcelado: cada parcela no mês da fatura dela (§5.2), com o valor da parcela.
 - Compartilhada: só a parte de quem lançou depois de reconhecida; as partes do
@@ -12,14 +12,18 @@ from django.utils import timezone
 
 from apps.amigos.services.compartilhamento import aplicar_nas_ocorrencias
 from apps.cartoes.services.lancamentos import lancamentos_do_mes
-from apps.financeiro.enums.forma_pagamento import FormaPagamento
+from apps.financeiro.enums.forma_pagamento import FORMAS_PAGAS_NA_HORA, FormaPagamento
 from apps.financeiro.enums.repeticao import Repeticao
 from apps.financeiro.enums.situacao_despesa import SituacaoDespesa
 from apps.financeiro.helpers.mes import data_no_mes, primeiro_dia, ultimo_dia
 from apps.financeiro.helpers.ocorrencia import OcorrenciaDespesa
 from apps.financeiro.models import Despesa, PagamentoDespesa
 
-FORMAS_FORA_DO_CARTAO = (FormaPagamento.A_VISTA, FormaPagamento.CONTA_A_PAGAR)
+FORMAS_FORA_DO_CARTAO = (
+    FormaPagamento.A_VISTA,
+    FormaPagamento.CONTA_A_PAGAR,
+    FormaPagamento.VALE,
+)
 
 __all__ = [
     "OcorrenciaDespesa",
@@ -49,7 +53,7 @@ def ocorre_no_mes(despesa, mes):
 
 
 def calcular_situacao(despesa, data, paga, hoje):
-    if despesa.forma_pagamento == FormaPagamento.A_VISTA or paga:
+    if despesa.forma_pagamento in FORMAS_PAGAS_NA_HORA or paga:
         return SituacaoDespesa.PAGA
     if data < hoje:
         return SituacaoDespesa.ATRASADA

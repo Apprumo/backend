@@ -1033,13 +1033,13 @@ O cadastro de conta **não** fica na tela de importação; lá só se escolhe a 
 
 ---
 
-## J29 — Importar extrato ou fatura
+## J29 — Importar extrato, fatura ou planilha
 
 **Selo:** pronto (API e telas). Regras: `docs/regras_negocio.md` §13.2 a §13.4. A revisão é `/importar/revisar/:id`.
 
 ### `/importar`
 
-Etapas 1 Enviar · 2 Revisar e corrigir · 3 Confirmar. Tipo (extrato da conta / fatura do cartão); conta ou cartão; aviso de formatos por banco; período (mês inteiro com seletor de mês, ou datas exatas de/até); área de arrastar o arquivo; "Ler extrato e revisar". Ao lado, como funciona. Abaixo, importações anteriores.
+Etapas 1 Enviar · 2 Revisar e corrigir · 3 Confirmar. Tipo (extrato da conta / fatura do cartão / planilha do Excel); conta ou cartão (não na planilha); aviso de formatos por banco; período (mês inteiro com seletor de mês, ou datas exatas de/até; na planilha também "Todas as datas", o padrão); área de arrastar o arquivo; "Ler extrato e revisar". Ao lado, como funciona. Abaixo, importações anteriores.
 
 ### `/importar/revisar`
 
@@ -1048,6 +1048,13 @@ Etapas 1 Enviar · 2 Revisar e corrigir · 3 Confirmar. Tipo (extrato da conta /
 - Tabela: caixa, data, descrição (com etiqueta do compartilhamento), valor (e sua parte), vai virar, categoria, situação (Novo, Já lançado · concilia, Paga a fatura, Vai para a carteira, Estorno, Fora da importação), Corrigir.
 - **Corrigir abre modal**: data, valor, descrição, vai virar, categoria e o bloco de despesa compartilhada (igual ao J27; na fatura, com "Compra do amigo").
 - Confirmar mostra quantos entraram e, se houver compartilhadas, que foram enviadas para reconhecer.
+- Planilha: "vai virar" entre despesa à vista, despesa no vale, renda extra, renda no vale e não importar. Categoria da planilha que ainda não existe aparece como "Nova: X" e é criada ao confirmar; dá para trocar por uma existente.
+
+## Ajustes de uso (vale, dinheiro de antes, categorias padrão)
+
+- **Vale alimentação/refeição:** renda com "É vale alimentação ou refeição" e despesa com forma "No vale" vão para um saldo separado. Rendas, Despesas e o Início mostram "No vale: gasto X de Y · sobra Z". A reserva de emergência conta as fixas no vale.
+- **Dinheiro de antes do app:** ao criar objetivo ou reserva, "Já tenho guardado (R$)"; no detalhe do objetivo, "Já estava guardado antes" ao guardar. Não sai do saldo do mês e aparece no histórico como "já guardado antes".
+- **Categorias padrão:** toda conta nasce com 12 categorias comuns, editáveis.
 
 ---
 

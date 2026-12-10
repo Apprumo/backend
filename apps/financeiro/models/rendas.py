@@ -22,6 +22,8 @@ class Renda(ModeloPadrao):
     tipo = models.CharField(max_length=10, choices=TipoRenda.choices)
     mes_referencia = models.DateField()
     encerrada_em = models.DateField(null=True, blank=True)
+    # Vale alimentação/refeição: entra só no saldo do vale, não no da conta (§6.3).
+    no_vale = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "renda"

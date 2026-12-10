@@ -38,20 +38,27 @@ def aportar(
     por=None,
     origem=OrigemMovimentacao.MANUAL,
     devolver=ZERO,
+    tira_do_saldo=True,
 ):
+    """`tira_do_saldo` falso: dinheiro que já estava guardado (não confere saldo)."""
     data = data or timezone.localdate()
-    disponivel = saldo_disponivel(objetivo.usuario_id, data, devolver)
-    if valor > disponivel:
-        raise ErroObjetivo(
-            "O valor passa do saldo disponível do mês "
-            f"({_reais(max(disponivel, ZERO))})."
-        )
+    if tira_do_saldo:
+        disponivel = saldo_disponivel(objetivo.usuario_id, data, devolver)
+        if valor > disponivel:
+            raise ErroObjetivo(
+                "O valor passa do saldo disponível do mês "
+                f"({_reais(max(disponivel, ZERO))}). Se o dinheiro já estava "
+                'guardado antes, marque "Já estava guardado".'
+            )
+    else:
+        origem = OrigemMovimentacao.SALDO_INICIAL
     return MovimentacaoObjetivo.objects.create(
         objetivo=objetivo,
         tipo=TipoMovimentacao.APORTE,
         valor=valor,
         data=data,
         origem=origem,
+        tira_do_saldo=tira_do_saldo,
         criado_por=por,
     )
 

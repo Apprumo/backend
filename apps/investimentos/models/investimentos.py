@@ -1,7 +1,7 @@
-from apps.comum.models.padrao import ModeloPadrao
 from django.conf import settings
 from django.db import models
 
+from apps.comum.models.padrao import ModeloPadrao
 from apps.investimentos.enums.tipos import StatusAtivo, TipoAtivo
 
 

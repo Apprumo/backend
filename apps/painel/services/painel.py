@@ -85,6 +85,7 @@ def montar_painel(usuario, mes, hoje=None):
             "saldo_previsto": resumo["saldo_previsto"],
             "faturas": sum((f["total"] for f in faturas), ZERO),
             "amigos": amigos["resumo"]["te_devem"],
+            "vale": resumo["vale"],
         },
         "categorias": resumo["gastos_por_categoria"],
         "proximas": resumo["proximas_a_pagar"],

@@ -7,7 +7,8 @@ from apps.objetivos.enums.tipos import OrigemMovimentacao, TipoMovimentacao
 class MovimentacaoObjetivo(ModeloPadrao):
     """Aporte ou resgate (§10.4). É o histórico do objetivo e nunca é apagado.
 
-    Aporte tira do saldo do mês da `data`; resgate devolve. Excluir o objetivo gera um
+    Aporte tira do saldo do mês da `data` (menos o já guardado antes, com
+    `tira_do_saldo` falso); resgate devolve. Excluir o objetivo gera um
     resgate do guardado (origem `exclusao`) no dia da exclusão.
     """
 
@@ -24,6 +25,8 @@ class MovimentacaoObjetivo(ModeloPadrao):
         choices=OrigemMovimentacao.choices,
         default=OrigemMovimentacao.MANUAL,
     )
+    # Falso: dinheiro que já estava guardado antes (não sai do saldo do mês).
+    tira_do_saldo = models.BooleanField(default=True)
 
     class Meta:
         verbose_name = "movimentação de objetivo"

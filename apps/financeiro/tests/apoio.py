@@ -1,11 +1,16 @@
 """Apoio dos testes do financeiro (não é coletado pelo pytest)."""
 
+from django.utils import timezone
 from rest_framework.test import APIClient
+
+from apps.financeiro.models import Categoria
 
 API = "/api/v1"
 
 
-def cliente_autenticado(email, nome="Ana"):
+def cliente_autenticado(email, nome="Ana", com_categorias_padrao=False):
+    """Conta nova. Sem `com_categorias_padrao`, as categorias padrão saem (exclusão
+    lógica) para os testes começarem do zero."""
     cliente = APIClient()
     cadastro = cliente.post(
         f"{API}/auth/cadastro/",
@@ -13,6 +18,10 @@ def cliente_autenticado(email, nome="Ana"):
         format="json",
     )
     cliente.credentials(HTTP_AUTHORIZATION=f"Bearer {cadastro.data['access']}")
+    if not com_categorias_padrao:
+        Categoria.objects.filter(usuario__email=email).update(
+            excluido=True, excluido_em=timezone.now()
+        )
     return cliente
 
 

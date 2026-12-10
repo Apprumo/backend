@@ -1,8 +1,5 @@
 import logging
 
-from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
-from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
-from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status, viewsets
@@ -11,7 +8,10 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
+from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
 from apps.comum.helpers.para_json import para_json
+from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from apps.contas.helpers.bancos import lista_de_bancos
 from apps.financeiro.helpers.rotas import UUID_REGEX
 from apps.financeiro.serializers.mensagem import MensagemFinanceiroSerializer
@@ -37,7 +37,9 @@ RESPOSTA = {200: serializers.DictField(), 400: MensagemErroSerializer}
 def _origem(importacao):
     if importacao.conta_id:
         return {"conta": {"id": importacao.conta_id, "nome": importacao.conta.apelido}}
-    return {"cartao": {"id": importacao.cartao_id, "nome": importacao.cartao.nome}}
+    if importacao.cartao_id:
+        return {"cartao": {"id": importacao.cartao_id, "nome": importacao.cartao.nome}}
+    return {}
 
 
 def detalhe(importacao, com_linhas=True):
@@ -100,13 +102,14 @@ class ImportacaoViewSet(viewsets.ViewSet, generics.GenericAPIView):
             return resposta_erro(
                 str(erro), status.HTTP_400_BAD_REQUEST, {"arquivo": [str(erro)]}
             )
+        datas = [bruta["data"] for bruta in brutas]
         importacao = Importacao(
             usuario=request.user,
             tipo=dados["tipo"],
             conta=dados["conta"],
             cartao=dados["cartao"],
-            periodo_inicio=dados["periodo_inicio"],
-            periodo_fim=dados["periodo_fim"],
+            periodo_inicio=dados.get("periodo_inicio") or min(datas),
+            periodo_fim=dados.get("periodo_fim") or max(datas),
             formato=formato,
             criado_por=request.user,
         )

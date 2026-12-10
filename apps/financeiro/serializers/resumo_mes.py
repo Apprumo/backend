@@ -24,6 +24,14 @@ class ProximaAPagarSerializer(serializers.Serializer):
     situacao = serializers.CharField()
 
 
+class ValeSerializer(serializers.Serializer):
+    """Vale alimentação/refeição do mês: saldo à parte do da conta."""
+
+    rendas = _dinheiro()
+    despesas = _dinheiro()
+    saldo = _dinheiro()
+
+
 class ResumoMesSerializer(serializers.Serializer):
     """Saída de `services.resumo_mes.calcular_resumo`. Somente leitura."""
 
@@ -40,5 +48,6 @@ class ResumoMesSerializer(serializers.Serializer):
     comprometido = _dinheiro()
     quantidade_despesas = serializers.IntegerField()
     quantidade_rendas = serializers.IntegerField()
+    vale = ValeSerializer()
     gastos_por_categoria = GastoCategoriaSerializer(many=True)
     proximas_a_pagar = ProximaAPagarSerializer(many=True)

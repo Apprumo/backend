@@ -28,6 +28,14 @@ class ObjetivoSerializer(serializers.ModelSerializer):
         max_value=MAXIMO_MESES_RESERVA,
     )
     descricao = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    # Só na criação: quanto já estava guardado antes de usar o app.
+    ja_guardado = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        required=False,
+        allow_null=True,
+        write_only=True,
+    )
 
     class Meta:
         model = Objetivo
@@ -41,6 +49,7 @@ class ObjetivoSerializer(serializers.ModelSerializer):
             "valor_fixo_reserva",
             "descricao",
             "status",
+            "ja_guardado",
         ]
 
     def _atual(self, attrs, campo):
@@ -69,7 +78,14 @@ class ObjetivoSerializer(serializers.ModelSerializer):
             )
         return valor
 
+    def validate_ja_guardado(self, valor):
+        if valor is not None and valor < Decimal("0"):
+            raise serializers.ValidationError("O valor não pode ser negativo.")
+        return valor
+
     def validate(self, attrs):
+        if self.instance is not None:
+            attrs.pop("ja_guardado", None)  # depois de criado, use "Guardar"
         if self.instance is not None and "tipo" in attrs:
             if attrs["tipo"] != self.instance.tipo:
                 raise serializers.ValidationError({"tipo": "O tipo não pode mudar."})
@@ -163,10 +179,11 @@ class MovimentacaoSerializer(serializers.Serializer):
 
 
 class ValorSerializer(serializers.Serializer):
-    """Body de aporte e resgate."""
+    """Body de aporte e resgate. `tira_do_saldo` falso: já estava guardado antes."""
 
     valor = serializers.DecimalField(max_digits=14, decimal_places=2)
     data = serializers.DateField(required=False)
+    tira_do_saldo = serializers.BooleanField(required=False, default=True)
 
     def validate_valor(self, valor):
         if valor <= Decimal("0"):

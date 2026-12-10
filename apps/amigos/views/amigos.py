@@ -1,8 +1,5 @@
 import logging
 
-from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
-from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
-from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -31,7 +28,10 @@ from apps.amigos.services.consultas import (
 )
 from apps.amigos.services.divisao import ErroDivisao, calcular_partes
 from apps.amigos.services.saldos import ErroAcerto, acertar
+from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
+from apps.autenticacao.serializers.mensagem_erro import MensagemErroSerializer
 from apps.comum.helpers.para_json import para_json
+from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from apps.financeiro.helpers.rotas import UUID_REGEX
 from apps.financeiro.models import Categoria
 from apps.financeiro.serializers.mensagem import MensagemFinanceiroSerializer

@@ -184,3 +184,58 @@ class TesteReserva(TestCase):
         )
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("meses_reserva", resposta.data["erros"])
+
+
+class TesteJaGuardado(TestCase):
+    """Dinheiro guardado antes de usar o app não sai do saldo do mês."""
+
+    def setUp(self):
+        self.cliente = cliente_autenticado("ana@exemplo.com")
+
+    def test_reserva_com_valor_ja_guardado_sem_renda(self):
+        criada = self.cliente.post(
+            URL,
+            {
+                "tipo": "reserva_emergencia",
+                "modelo_reserva": "6",
+                "ja_guardado": "4000.00",
+            },
+            format="json",
+        )
+        self.assertEqual(criada.status_code, 201)
+        self.assertEqual(Decimal(criada.data["guardado"]), Decimal("4000.00"))
+        resumo = self.cliente.get(f"{API}/resumo-mes/", {"mes": daqui_a(0)}).data
+        self.assertEqual(Decimal(resumo["guardado_no_mes"]), Decimal("0.00"))
+        self.assertEqual(Decimal(resumo["saldo_atual"]), Decimal("0.00"))
+
+    def test_guardar_marcando_que_ja_estava_guardado(self):
+        id_ = self.cliente.post(
+            URL,
+            {"nome": "Viagem", "valor_alvo": "5000.00", "data_alvo": daqui_a(6)},
+            format="json",
+        ).data["id"]
+        sem_saldo = self.cliente.post(
+            f"{URL}{id_}/aportes/", {"valor": "1000.00"}, format="json"
+        )
+        self.assertEqual(sem_saldo.status_code, 400)
+        antes = self.cliente.post(
+            f"{URL}{id_}/aportes/",
+            {"valor": "1000.00", "tira_do_saldo": False},
+            format="json",
+        )
+        self.assertEqual(antes.status_code, 200)
+        self.assertEqual(antes.data["historico"][0]["origem"], "saldo_inicial")
+
+    def test_reserva_conta_gastos_fixos_pagos_no_vale(self):
+        categoria = criar_categoria(self.cliente, "Mercado")
+        criar_despesa(
+            self.cliente,
+            categoria,
+            valor="600.00",
+            forma_pagamento="vale",
+            repeticao="fixa",
+            data=f"{daqui_a(0)}-01",
+        )
+        alvo = self.cliente.get(f"{URL}reserva/alvo/", {"modelo": "3"}).data
+        self.assertEqual(Decimal(alvo["gastos_fixos_atuais"]), Decimal("600.00"))
+        self.assertEqual(Decimal(alvo["valor_alvo"]), Decimal("1800.00"))

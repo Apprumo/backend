@@ -6,3 +6,6 @@ class FinanceiroConfig(AppConfig):
     name = "apps.financeiro"
     label = "financeiro"
     verbose_name = "Financeiro"
+
+    def ready(self):
+        from apps.financeiro import signals  # noqa: F401 - registra os sinais

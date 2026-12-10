@@ -21,8 +21,8 @@ from apps.importacoes.models import SituacaoImportacao
 from apps.investimentos.models import Investimento
 from apps.investimentos.services.operacoes import ErroInvestimento, aportar
 
-PRECISA_CATEGORIA = ("despesa", "compra", "estorno")
-ORDEM = {"renda": 0, "concilia_renda": 0}
+PRECISA_CATEGORIA = ("despesa", "compra", "estorno", "despesa_vale")
+ORDEM = {"renda": 0, "renda_vale": 0, "concilia_renda": 0}
 
 
 class ErroConfirmacao(Exception):
@@ -46,13 +46,28 @@ def _fatura_anterior(cartao, data):
     return mes
 
 
-def _validar(usuario, linhas):
+def _categoria_por_nome(usuario, nome, por):
+    """Categoria vinda da planilha: usa a que já existe ou cria (§13.4)."""
+    nome = " ".join(nome.split())[:80]
+    existente = Categoria.objects.filter(usuario=usuario, nome__iexact=nome).first()
+    return existente or Categoria.objects.create(
+        usuario=usuario, nome=nome, criado_por=por
+    )
+
+
+def _validar(usuario, linhas, por=None):
     categorias = {str(c.pk): c for c in Categoria.objects.filter(usuario=usuario)}
     ativos = {str(a.pk): a for a in Investimento.objects.filter(usuario=usuario)}
     erros = {}
     for linha in linhas:
+        nome = linha.get("categoria_nome")
         if linha["vira"] in PRECISA_CATEGORIA and linha["categoria"] not in categorias:
-            erros[linha["indice"]] = "Escolha a categoria."
+            if nome:
+                categoria = _categoria_por_nome(usuario, nome, por)
+                categorias[str(categoria.pk)] = categoria
+                linha["categoria"] = str(categoria.pk)
+            else:
+                erros[linha["indice"]] = "Escolha a categoria."
         if linha["vira"] == "investimento" and linha["investimento"] not in ativos:
             erros[linha["indice"]] = "Escolha o ativo da carteira."
     if erros:
@@ -93,7 +108,7 @@ def confirmar_importacao(importacao, por=None):
         (linha for linha in importacao.linhas if linha["selecionada"]),
         key=lambda linha: (ORDEM.get(linha["vira"], 1), linha["data"]),
     )
-    categorias, ativos = _validar(usuario, marcadas)
+    categorias, ativos = _validar(usuario, marcadas, por)
     quantidade = 0
     compartilhadas = 0
     erros = {}
@@ -104,9 +119,10 @@ def confirmar_importacao(importacao, por=None):
         if vira == "ignorar":
             continue
         try:
-            if vira in ("despesa", "compra"):
+            if vira in ("despesa", "compra", "despesa_vale"):
                 categoria = categorias[linha["categoria"]]
-                despesa = _despesa(importacao, linha, categoria, por)
+                forma = FormaPagamento.VALE if vira == "despesa_vale" else None
+                despesa = _despesa(importacao, linha, categoria, por, forma=forma)
                 if linha.get("compartilhamento"):
                     _compartilhar(importacao, despesa, linha["compartilhamento"], por)
                     compartilhadas += 1
@@ -126,13 +142,14 @@ def confirmar_importacao(importacao, por=None):
                     PagamentoDespesa.objects.create(
                         despesa=conta, mes_referencia=mes, criado_por=por
                     )
-            elif vira == "renda":
+            elif vira in ("renda", "renda_vale"):
                 Renda.objects.create(
                     usuario=usuario,
                     descricao=linha["descricao"][:120],
                     valor=valor,
                     tipo="extra",
                     mes_referencia=primeiro_dia(data),
+                    no_vale=vira == "renda_vale",
                     criado_por=por,
                 )
             elif vira == "pagar_fatura":

@@ -1,8 +1,8 @@
-from apps.comum.models.padrao import ModeloPadrao
 from django.conf import settings
 from django.db import models
 
 from apps.amigos.enums.tipos import FormaDivisao, SituacaoParticipacao
+from apps.comum.models.padrao import ModeloPadrao
 
 
 class Compartilhamento(ModeloPadrao):

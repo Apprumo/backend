@@ -53,25 +53,29 @@ Uma por usuário; valem em qualquer aparelho. Sem preferência salva, o `GET` de
 
 Nome único por usuário, sem diferenciar maiúsculas (400 em `erros.nome`). Categoria de outro usuário → 404.
 
+Toda conta nova já nasce com categorias padrão (Moradia, Contas da casa, Mercado, Restaurantes e delivery, Transporte, Saúde, Educação, Lazer, Assinaturas, Compras, Cuidados pessoais, Outros). Elas são categorias comuns do usuário: dá para renomear ou excluir.
+
 ### Despesas (J7, J8)
 
 Formas do MVP: `a_vista` e `conta_a_pagar` (`cartao` e `parcelado` chegam com a Fase 2 e hoje dão 400). Repetição: `variavel` ou `fixa`.
+
+`vale` = paga com vale alimentação/refeição: nasce paga (como a à vista) e sai do saldo do vale, não do saldo da conta. Pode ser fixa; a reserva de emergência conta a fixa no vale nos gastos fixos.
 
 - `GET /despesas/?mes=AAAA-MM` (sem `mes`, o atual) → `mensagem`, `mes`, `despesas[]`:
   `id`, `descricao`, `observacao`, `valor`, `categoria` (`id`, `nome`), `forma_pagamento`, `repeticao`, `data` (a original), `data_no_mes` (a data dela neste mês), `situacao` (`paga`, `a_pagar`, `atrasada`, calculada), `encerrada_em` (`AAAA-MM` ou `null`)
 - `POST /despesas/` — body: `descricao`, `observacao` (opcional, até 500), `valor`, `categoria` (id), `forma_pagamento`, `repeticao`, `data` → 201 com a despesa (`categoria` como id)
 - `GET /despesas/{id}/`, `PATCH /despesas/{id}/` (mesmos campos, parcial)
 - `DELETE /despesas/{id}/` → 200 com `mensagem` (exclusão lógica; a fixa sai de todos os meses)
-- `POST /despesas/{id}/pagar/` — body opcional: `mes` (`AAAA-MM`; padrão: o mês da data na variável, o atual na fixa) → 200 com a despesa daquele mês. 400 na à vista ou em mês em que ela não vale
-- `POST /despesas/{id}/desfazer-pagamento/` — body opcional: `mes` → 200; 400 na à vista
+- `POST /despesas/{id}/pagar/` — body opcional: `mes` (`AAAA-MM`; padrão: o mês da data na variável, o atual na fixa) → 200 com a despesa daquele mês. 400 na à vista ou no vale, ou em mês em que ela não vale
+- `POST /despesas/{id}/desfazer-pagamento/` — body opcional: `mes` → 200; 400 na à vista ou no vale
 - `POST /despesas/{id}/encerrar/` — body opcional: `mes` (último mês em que vale; padrão o atual) → 200; 400 se não for fixa ou se o mês for antes do primeiro
 
 A fixa vale do mês da `data` em diante, no mesmo dia (ou no último dia de meses mais curtos), até `encerrada_em`. Cada mês da fixa é pago separadamente. Categoria de outro usuário → 400 em `erros.categoria`; despesa de outro usuário → 404.
 
 ### Rendas (J9)
 
-- `GET /rendas/?mes=AAAA-MM` → `mensagem`, `mes`, `rendas[]`: `id`, `descricao`, `valor`, `tipo` (`fixa`, `extra`), `mes_referencia` (`AAAA-MM`), `encerrada_em` (`AAAA-MM` ou `null`), `criado_em`
-- `POST /rendas/` — body: `descricao`, `valor`, `tipo`, `mes_referencia` (`AAAA-MM`, de 2000 a 2100) → 201
+- `GET /rendas/?mes=AAAA-MM` → `mensagem`, `mes`, `rendas[]`: `id`, `descricao`, `valor`, `tipo` (`fixa`, `extra`), `no_vale` (vale alimentação/refeição; padrão `false`), `mes_referencia` (`AAAA-MM`), `encerrada_em` (`AAAA-MM` ou `null`), `criado_em`
+- `POST /rendas/` — body: `descricao`, `valor`, `tipo`, `no_vale` (opcional), `mes_referencia` (`AAAA-MM`, de 2000 a 2100) → 201
 - `GET /rendas/{id}/`, `PATCH /rendas/{id}/`, `DELETE /rendas/{id}/` (exclusão lógica)
 - `POST /rendas/{id}/encerrar/` — body opcional: `mes` → 200; 400 se não for fixa
 
@@ -79,7 +83,7 @@ A extra vale só no `mes_referencia`; a fixa vale dele em diante até `encerrada
 
 ### Resumo do mês (J10)
 
-- `GET /resumo-mes/?mes=AAAA-MM` → `mensagem`, `mes`, `total_rendas`, `total_despesas`, `despesas_pagas`, `despesas_a_pagar`, `despesas_atrasadas`, `guardado_no_mes`, `investido_no_mes`, `saldo_atual`, `saldo_previsto`, `comprometido`, `quantidade_despesas`, `quantidade_rendas`, `gastos_por_categoria[]` (`categoria` {`id`, `nome`}, `total`, `percentual` com 1 casa, somando 100), `proximas_a_pagar[]` (até 5 não pagas: `tipo` `despesa` ou `fatura`, `id` — da despesa ou do cartão —, `descricao`, `valor`, `data_no_mes`, `situacao`; o que é do cartão vem somado numa linha por fatura)
+- `GET /resumo-mes/?mes=AAAA-MM` → `mensagem`, `mes`, `total_rendas`, `total_despesas`, `despesas_pagas`, `despesas_a_pagar`, `despesas_atrasadas`, `guardado_no_mes`, `investido_no_mes`, `saldo_atual`, `saldo_previsto`, `comprometido`, `vale` (`rendas`, `despesas`, `saldo`: o vale alimentação/refeição, fora dos totais e saldos da conta), `quantidade_despesas`, `quantidade_rendas`, `gastos_por_categoria[]` (`categoria` {`id`, `nome`}, `total`, `percentual` com 1 casa, somando 100), `proximas_a_pagar[]` (até 5 não pagas: `tipo` `despesa` ou `fatura`, `id` — da despesa ou do cartão —, `descricao`, `valor`, `data_no_mes`, `situacao`; o que é do cartão vem somado numa linha por fatura)
 
 Somente leitura. Fórmulas em `docs/calculos_financeiro.md`; o cliente não recalcula. `mes` inválido → 400.
 
@@ -109,11 +113,11 @@ Parcela paga sozinha ou pela fatura do mês dela conta como paga. Despesa ou car
 ### Objetivos e reserva de emergência (J15–J17)
 
 - `GET /objetivos/` → `gastos_fixos_atuais`, `objetivos[]`: `id`, `nome`, `tipo` (`objetivo`, `reserva_emergencia`), `descricao`, `valor_alvo`, `data_alvo` (`AAAA-MM`), `modelo_reserva` (`3`, `6`, `12`, `personalizado`), `meses_reserva`, `valor_fixo_reserva`, `status` (`ativo`, `pausado`, `concluido`), `guardado`, `falta`, `progresso`, `media_mensal`, `meses_restantes`, `valor_planejado_mes`, `previsao_conclusao`, `criado_em`
-- `POST /objetivos/` — objetivo: `nome`, `valor_alvo`, `data_alvo` (depois deste mês), `descricao`; reserva: `tipo: reserva_emergencia`, `modelo_reserva`, `meses_reserva` e/ou `valor_fixo_reserva` (personalizado), `data_alvo` opcional. Uma reserva por usuário (400 em `erros.tipo`)
-- `GET /objetivos/{id}/` — o mesmo + `historico[]` (`id`, `tipo` `aporte`/`resgate`, `valor`, `data`, `origem` `manual`/`guardar_todo_mes`/`exclusao`)
+- `POST /objetivos/` — objetivo: `nome`, `valor_alvo`, `data_alvo` (depois deste mês), `descricao`; reserva: `tipo: reserva_emergencia`, `modelo_reserva`, `meses_reserva` e/ou `valor_fixo_reserva` (personalizado), `data_alvo` opcional. Uma reserva por usuário (400 em `erros.tipo`). Nos dois, `ja_guardado` opcional (só na criação): dinheiro guardado antes do app; vira um aporte de origem `saldo_inicial` que não sai do saldo do mês
+- `GET /objetivos/{id}/` — o mesmo + `historico[]` (`id`, `tipo` `aporte`/`resgate`, `valor`, `data`, `origem` `manual`/`guardar_todo_mes`/`exclusao`/`saldo_inicial`)
 - `PATCH /objetivos/{id}/` — `tipo` não muda; `status` só `ativo`/`pausado` (`concluido` é calculado)
 - `DELETE /objetivos/{id}/` — o guardado volta ao saldo (resgate de origem `exclusao` hoje) e o objetivo sai por exclusão lógica
-- `POST /objetivos/{id}/aportes/` e `/resgates/` — body: `valor`, `data` opcional → objetivo com histórico; 400 em `erros.valor` acima do saldo atual do mês (aporte) ou do guardado (resgate)
+- `POST /objetivos/{id}/aportes/` e `/resgates/` — body: `valor`, `data` opcional → objetivo com histórico; 400 em `erros.valor` acima do saldo atual do mês (aporte) ou do guardado (resgate). No aporte, `tira_do_saldo: false` registra dinheiro que já estava guardado antes (origem `saldo_inicial`): não confere nem mexe no saldo do mês
 - `GET /objetivos/media/?valor_alvo&data_alvo` → `media_mensal`, `meses_restantes` (prévia do formulário, não salva)
 - `GET /objetivos/reserva/alvo/?modelo&meses&valor_fixo` → `gastos_fixos_atuais`, `valor_alvo`, `ja_existe`
 - `POST /objetivos/simular/` — body: `renda` opcional (padrão: rendas do mês), `itens[]` (`objetivo`, `percentual`; soma ≤ 100) → `renda`, `sobra_do_mes`, `total`, `passa_da_sobra`, `itens[]` (`objetivo`, `percentual`, `valor_mes`, `termina_em`, `no_prazo`). Não salva
@@ -140,7 +144,7 @@ Ativo de outro usuário → 404. Sem `usuario` no payload. Regras em `docs/regra
 
 ### Painel inicial (J21)
 
-- `GET /painel/?mes=AAAA-MM` (sem `mes`, o atual) → `mes`, `resumo` (`rendas`, `despesas`, `pagas`, `a_pagar`, `guardado`, `investido`, `saldo_atual`, `saldo_previsto`, `faturas`, `amigos` = quanto os amigos te devem), `categorias[]`, `proximas[]`, `seis_meses[]` (`mes`, `rendas`, `despesas`, `sobra`), `objetivos[]` (`id`, `nome`, `tipo`, `status`, `guardado`, `valor_alvo`, `progresso`), `carteira` (`totais`, `distribuicao`), `faturas[]` (`cartao`, `total`, `situacao`, `data_vencimento`), `amigos` (`resumo` e `amigos[]` com saldos). Valores como string decimal. 400 com mês inválido
+- `GET /painel/?mes=AAAA-MM` (sem `mes`, o atual) → `mes`, `resumo` (`rendas`, `despesas`, `pagas`, `a_pagar`, `guardado`, `investido`, `saldo_atual`, `saldo_previsto`, `faturas`, `amigos` = quanto os amigos te devem, `vale` {`rendas`, `despesas`, `saldo`}), `categorias[]`, `proximas[]`, `seis_meses[]` (`mes`, `rendas`, `despesas`, `sobra`), `objetivos[]` (`id`, `nome`, `tipo`, `status`, `guardado`, `valor_alvo`, `progresso`), `carteira` (`totais`, `distribuicao`), `faturas[]` (`cartao`, `total`, `situacao`, `data_vencimento`), `amigos` (`resumo` e `amigos[]` com saldos). Valores como string decimal. 400 com mês inválido
 - O layout (quadros, ordem, tamanho, tipo, modelo, quadrinhos e gráfico da carteira) é a preferência `GET`/`PATCH /auth/usuario/painel/` (acima)
 
 Campos do payload em português (`valor`, `data_vencimento`, `usuario` nunca enviado pelo cliente — vem de `request.user`).
@@ -168,13 +172,14 @@ Campos do payload em português (`valor`, `data_vencimento`, `usuario` nunca env
 - `POST /contas-bancarias/` — body: `banco`, `tipo`, `apelido`; `GET`/`PATCH`/`DELETE /contas-bancarias/{id}/` (exclusão lógica; os lançamentos importados continuam)
 - `GET /importacoes/bancos/` → `bancos[]` (`id`, `nome`, `formatos`). PDF só marcado para banco e tipo testados (nenhum por enquanto)
 
-### Importação de extrato e fatura (J29)
+### Importação de extrato, fatura e planilha (J29)
 
-- `POST /importacoes/` — multipart: `tipo` (`conta`, `fatura`), `conta` ou `cartao`, `periodo_inicio`, `periodo_fim`, `arquivo` (OFX ou CSV, até 10 MB; PDF → 400 com a dica de OFX/CSV) → 201 em revisão: `linhas[]` (`indice`, `data`, `descricao`, `valor`, `vira`, `situacao`, `selecionada`, `categoria`, `investimento`, `compartilhamento`) e `totais` (`selecionados`, `despesas`, `entradas`, `a_receber`). O arquivo é descartado
-  - `vira` na conta: `despesa`, `concilia_despesa`, `renda`, `concilia_renda`, `pagar_fatura`, `investimento`, `ignorar`; na fatura: `compra`, `concilia_parcela`, `estorno`, `pagamento_fatura`, `ignorar`
+- `POST /importacoes/` — multipart: `tipo` (`conta`, `fatura`, `planilha`), `conta` ou `cartao` (não na planilha), `periodo_inicio`, `periodo_fim` (opcionais na planilha: sem eles, vale o intervalo das datas lidas), `arquivo` (OFX, CSV ou .xlsx, até 10 MB; PDF → 400 com a dica de OFX/CSV) → 201 em revisão: `linhas[]` (`indice`, `data`, `descricao`, `valor`, `vira`, `situacao`, `selecionada`, `categoria`, `categoria_nome`, `investimento`, `compartilhamento`) e `totais` (`selecionados`, `despesas`, `entradas`, `a_receber`). O arquivo é descartado
+  - `vira` na conta: `despesa`, `concilia_despesa`, `renda`, `concilia_renda`, `pagar_fatura`, `investimento`, `ignorar`; na fatura: `compra`, `concilia_parcela`, `estorno`, `pagamento_fatura`, `ignorar`; na planilha: `despesa`, `despesa_vale`, `renda`, `renda_vale`, `ignorar`
+  - Planilha: lê todas as abas; o cabeçalho é achado nas 15 primeiras linhas. Colunas obrigatórias `data`, `descricao`, `valor`; opcionais `categoria`, `tipo` (entrada/saída), `forma` ("vale" vira `despesa_vale`/`renda_vale`). Sem coluna de tipo e sem valores negativos, tudo é saída. Datas em serial do Excel ou `dd/mm/aaaa`. Categoria da planilha que não existe vem em `categoria_nome` e é criada ao confirmar
   - `situacao`: `novo`, `ja_lancado`, `concilia`, `paga_fatura`, `carteira`, `estorno`, `fora`. Tudo vem marcado, menos `ja_lancado` e `fora`
 - `GET /importacoes/{id}/`; `DELETE /importacoes/{id}/` (descarta a revisão)
-- `PATCH /importacoes/{id}/linhas/{indice}/` — `data`, `descricao`, `valor`, `vira`, `categoria`, `investimento`, `selecionada`, `compartilhamento` (como na despesa)
+- `PATCH /importacoes/{id}/linhas/{indice}/` — `data`, `descricao`, `valor`, `vira`, `categoria` (escolher uma limpa `categoria_nome`), `categoria_nome`, `investimento`, `selecionada`, `compartilhamento` (como na despesa)
 - `POST /importacoes/{id}/marcar/` — body: `selecionada` (marcar ou desmarcar todas)
 - `POST /importacoes/{id}/confirmar/` → `quantidade`, `compartilhadas`. Linha sem categoria (ou sem ativo, no aporte) → 400 com `erros.linhas` por índice; nada é gravado
 - `GET /importacoes/` → histórico das confirmadas (período, conta ou cartão, `confirmada_em`, `quantidade`)

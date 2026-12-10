@@ -35,10 +35,15 @@ def guardado_no_mes(usuario, mes):
     """Aportes − resgates com data no mês (§10.4), inclusive de objetivos excluídos.
 
     A exclusão gera um resgate no dia em que acontece, então o histórico fecha.
+    O que já estava guardado antes (aporte com `tira_do_saldo` falso) não conta.
     """
-    total = MovimentacaoObjetivo.objects.filter(
-        objetivo__usuario=usuario,
-        data__gte=mes,
-        data__lte=ultimo_dia(mes),
-    ).aggregate(total=Sum(_SINAL))["total"]
+    total = (
+        MovimentacaoObjetivo.objects.filter(
+            objetivo__usuario=usuario,
+            data__gte=mes,
+            data__lte=ultimo_dia(mes),
+        )
+        .exclude(tipo=TipoMovimentacao.APORTE, tira_do_saldo=False)
+        .aggregate(total=Sum(_SINAL))["total"]
+    )
     return total or ZERO

@@ -18,9 +18,9 @@ from apps.objetivos.models import MovimentacaoObjetivo, Objetivo
 from apps.objetivos.serializers.objetivos import (
     AlvoReservaSerializer,
     MovimentacaoSerializer,
-    PreviaMediaSerializer,
     ObjetivoDetalheSerializer,
     ObjetivoSerializer,
+    PreviaMediaSerializer,
     ValorSerializer,
 )
 from apps.objetivos.services.aportes import (
@@ -96,7 +96,18 @@ class ObjetivoViewSet(viewsets.ViewSet, generics.GenericAPIView):
                 status.HTTP_400_BAD_REQUEST,
                 serializer.errors,
             )
-        objetivo = serializer.save(usuario=request.user, criado_por=request.user)
+        ja_guardado = serializer.validated_data.pop("ja_guardado", None)
+        with transaction.atomic():
+            objetivo = serializer.save(usuario=request.user, criado_por=request.user)
+            if ja_guardado:
+                # O que já estava guardado antes não sai do saldo deste mês.
+                aportar(
+                    objetivo,
+                    ja_guardado,
+                    timezone.localdate(),
+                    por=request.user,
+                    tira_do_saldo=False,
+                )
         logger.info("Objetivo criado. id=%s", objetivo.pk)
         return resposta_ok(
             "Objetivo criado.",
@@ -172,7 +183,11 @@ class ObjetivoViewSet(viewsets.ViewSet, generics.GenericAPIView):
     )
     @action(detail=True, methods=["post"], url_path="aportes")
     def aportes(self, request, pk=None):
-        return self._movimentar(request, pk, aportar, "Valor guardado.")
+        def guardar(objetivo, valor, data, por=None):
+            tira = request.data.get("tira_do_saldo", True) not in (False, "false")
+            return aportar(objetivo, valor, data, por=por, tira_do_saldo=tira)
+
+        return self._movimentar(request, pk, guardar, "Valor guardado.")
 
     @extend_schema(
         request=ValorSerializer,

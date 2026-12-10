@@ -1,11 +1,14 @@
-from apps.comum.models.padrao import ModeloPadrao
 from django.conf import settings
 from django.db import models
+
+from apps.comum.models.padrao import ModeloPadrao
 
 
 class TipoImportacao(models.TextChoices):
     CONTA = "conta", "Extrato da conta"
     FATURA = "fatura", "Fatura do cartão"
+    # Controle antigo em planilha: sem conta nem cartão; entradas e saídas juntas.
+    PLANILHA = "planilha", "Planilha"
 
 
 class SituacaoImportacao(models.TextChoices):
