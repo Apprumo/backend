@@ -258,6 +258,9 @@ def _eh_entrada(bruta, sem_sinal):
     return not sem_sinal and bruta["valor"] > ZERO
 
 
+eh_entrada = _eh_entrada
+
+
 def _da_planilha(usuario, indice, bruta, sem_sinal, categorias):
     valor = abs(bruta["valor"])
     data, descricao = bruta["data"], bruta["descricao"]
@@ -297,9 +300,13 @@ def classificar(importacao, brutas):
         if not importacao.periodo_inicio <= bruta["data"] <= importacao.periodo_fim:
             linhas.append(_linha(indice, bruta, situacao="fora", selecionada=False))
         elif importacao.tipo == "planilha":
-            linhas.append(
-                _da_planilha(importacao.usuario, indice, bruta, sem_sinal, categorias)
+            linha = _da_planilha(
+                importacao.usuario, indice, bruta, sem_sinal, categorias
             )
+            # A leitura pede desmarcada (bloco de outra pessoa, valor negativo).
+            if bruta.get("marcar") is False:
+                linha["selecionada"] = False
+            linhas.append(linha)
         elif importacao.tipo == "fatura":
             linhas.append(
                 _da_fatura(importacao.usuario, importacao.cartao, indice, bruta)

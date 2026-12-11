@@ -52,7 +52,11 @@ def fazer_xlsx(abas):
         for i, linhas in enumerate(abas.values()):
             corpo = "".join(
                 f'<row r="{r}">'
-                + "".join(_celula(f"{_coluna(c)}{r}", v) for c, v in enumerate(linha))
+                + "".join(
+                    _celula(f"{_coluna(c)}{r}", v)
+                    for c, v in enumerate(linha)
+                    if v is not None  # célula vazia: não vai para o arquivo
+                )
                 + "</row>"
                 for r, linha in enumerate(linhas, 1)
             )

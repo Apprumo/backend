@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 
 from rest_framework import serializers
@@ -22,6 +23,118 @@ CORRIGIVEIS = {
 }
 
 
+LETRA = r"^[A-Za-z]{1,2}$"
+COLUNAS_OPCIONAIS = (
+    "coluna_valor",
+    "coluna_entrada",
+    "coluna_saida",
+    "coluna_tipo",
+    "coluna_data",
+    "coluna_categoria",
+    "coluna_forma",
+    "coluna_parcela",
+)
+
+
+def _coluna(obrigatoria=False):
+    return serializers.RegexField(
+        LETRA,
+        required=obrigatoria,
+        allow_null=not obrigatoria,
+        allow_blank=not obrigatoria,
+        error_messages={"invalid": "Use a letra da coluna, ex.: B."},
+    )
+
+
+class BlocoSerializer(serializers.Serializer):
+    """Um bloco de linhas da aba (ver `services/mapeamento.py`)."""
+
+    linha_cabecalho = serializers.IntegerField(min_value=0, max_value=5000)
+    coluna_descricao = _coluna(obrigatoria=True)
+    tipo = serializers.ChoiceField(
+        choices=["saida", "entrada", "sinal", "coluna", "colunas_separadas"]
+    )
+    data = serializers.ChoiceField(choices=["coluna", "aba", "fixa"])
+    mes_fixo = serializers.RegexField(
+        r"^\d{4}-(0[1-9]|1[0-2])$", required=False, allow_null=True, allow_blank=True
+    )
+    parar_em = serializers.CharField(
+        max_length=40, required=False, allow_blank=True, default="total"
+    )
+    marcar = serializers.BooleanField(required=False, default=True)
+    so_abas_parecidas = serializers.BooleanField(required=False, default=True)
+    cabecalhos = serializers.DictField(
+        child=serializers.CharField(allow_blank=True, max_length=200), required=False
+    )
+
+    def get_fields(self):
+        campos = super().get_fields()
+        for nome in COLUNAS_OPCIONAIS:
+            campos[nome] = _coluna()
+        return campos
+
+    def validate(self, attrs):
+        for nome in ("coluna_descricao", *COLUNAS_OPCIONAIS):
+            attrs[nome] = (attrs.get(nome) or "").upper() or None
+        exige = {
+            "saida": ("coluna_valor",),
+            "entrada": ("coluna_valor",),
+            "sinal": ("coluna_valor",),
+            "coluna": ("coluna_valor", "coluna_tipo"),
+            "colunas_separadas": ("coluna_entrada", "coluna_saida"),
+        }[attrs["tipo"]]
+        if attrs["data"] == "coluna":
+            exige += ("coluna_data",)
+        faltam = {nome: "Escolha a coluna." for nome in exige if not attrs[nome]}
+        if attrs["data"] == "fixa" and not attrs.get("mes_fixo"):
+            faltam["mes_fixo"] = "Escolha o mês."
+        if faltam:
+            raise serializers.ValidationError(faltam)
+        return attrs
+
+
+class MapeamentoSerializer(serializers.Serializer):
+    aba_exemplo = serializers.CharField(
+        max_length=100, required=False, allow_blank=True, default=""
+    )
+    ignorar_abas = serializers.ListField(
+        child=serializers.CharField(max_length=100), max_length=200, default=list
+    )
+    ano = serializers.IntegerField(
+        min_value=2000, max_value=2100, required=False, allow_null=True
+    )
+    blocos = BlocoSerializer(many=True, allow_empty=False, max_length=10)
+
+
+def ler_mapeamento(valor):
+    """Mapeamento vindo como JSON (multipart manda texto) → dict validado."""
+    if valor in (None, ""):
+        return None
+    if isinstance(valor, str):
+        try:
+            valor = json.loads(valor)
+        except ValueError as erro:
+            raise serializers.ValidationError("Mapeamento inválido.") from erro
+    corpo = MapeamentoSerializer(data=valor)
+    if not corpo.is_valid():
+        raise serializers.ValidationError(corpo.errors)
+    return corpo.validated_data
+
+
+class PreviaSerializer(serializers.Serializer):
+    """Prévia da planilha: abas, sugestão e o resultado de um mapeamento."""
+
+    arquivo = serializers.FileField(
+        error_messages={"required": "Envie a planilha."},
+    )
+    mapeamento = serializers.JSONField(required=False, allow_null=True)
+    # Ler sozinho mesmo havendo modelo salvo que sirva.
+    sem_modelo = serializers.BooleanField(required=False, default=False)
+
+    def validate_mapeamento(self, valor):
+        return ler_mapeamento(valor)
+
+
 class EnvioSerializer(serializers.Serializer):
     """Etapa 1 (§13.2). Conta ou cartão do próprio usuário; a planilha não tem
     nenhum dos dois e o período, se não vier, é o das datas lidas."""
@@ -34,9 +147,31 @@ class EnvioSerializer(serializers.Serializer):
     arquivo = serializers.FileField(
         error_messages={"required": "Envie o arquivo do extrato."},
     )
+    # Só na planilha: como ler (prévia) e, se pedir, salvar como modelo.
+    mapeamento = serializers.JSONField(required=False, allow_null=True)
+    salvar_modelo = serializers.BooleanField(required=False, default=False)
+    nome_modelo = serializers.CharField(
+        max_length=60, required=False, allow_blank=True, default=""
+    )
+
+    def validate_mapeamento(self, valor):
+        return ler_mapeamento(valor)
 
     def validate(self, attrs):
         usuario = self.context["usuario"]
+        if attrs.get("mapeamento") and attrs["tipo"] != TipoImportacao.PLANILHA:
+            raise serializers.ValidationError(
+                {"mapeamento": "Ajuste de colunas é só para planilha."}
+            )
+        if attrs.get("salvar_modelo"):
+            if not attrs.get("mapeamento"):
+                raise serializers.ValidationError(
+                    {"nome_modelo": "Ajuste as colunas antes de salvar o modelo."}
+                )
+            if not attrs.get("nome_modelo", "").strip():
+                raise serializers.ValidationError(
+                    {"nome_modelo": "Dê um nome ao modelo."}
+                )
         inicio, fim = attrs.get("periodo_inicio"), attrs.get("periodo_fim")
         if attrs["tipo"] != TipoImportacao.PLANILHA and (not inicio or not fim):
             raise serializers.ValidationError({"periodo_inicio": "Informe o período."})

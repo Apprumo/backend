@@ -59,3 +59,24 @@ class Importacao(ModeloPadrao):
         verbose_name = "importação"
         verbose_name_plural = "importações"
         ordering = ["-criado_em"]
+
+
+class ModeloPlanilha(ModeloPadrao):
+    """Jeito de ler a planilha de uma pessoa, salvo para as próximas importações.
+
+    `mapeamento` segue `apps/importacoes/services/mapeamento.py`. Na prévia, o
+    modelo cujo cabeçalho bate com o do arquivo novo é usado sozinho.
+    """
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="modelos_planilha",
+    )
+    nome = models.CharField(max_length=60)
+    mapeamento = models.JSONField(default=dict)
+
+    class Meta:
+        verbose_name = "modelo de planilha"
+        verbose_name_plural = "modelos de planilha"
+        ordering = ["nome"]

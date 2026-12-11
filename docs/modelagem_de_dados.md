@@ -145,6 +145,16 @@ App `importacoes`. `Importacao`. O arquivo não é guardado: só as linhas lidas
 
 ---
 
+### Modelo de planilha
+
+App `importacoes`. `ModeloPlanilha`. Jeito de ler a planilha de uma pessoa, salvo na importação.
+
+- usuario
+- nome (até 60; salvar com o mesmo nome atualiza)
+- mapeamento (JSON: abas ignoradas, ano, blocos com linha do cabeçalho, colunas, tipo, data, onde parar e o texto do cabeçalho de cada coluna usada, para reconhecer arquivos iguais)
+
+---
+
 ### Amizade
 
 App `amigos`. Um convite por par enquanto pendente ou aceito.

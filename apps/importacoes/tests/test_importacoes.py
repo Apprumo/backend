@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -11,6 +12,7 @@ from apps.financeiro.tests.apoio import (
     criar_categoria,
     criar_despesa,
 )
+from apps.importacoes.models import ModeloPlanilha
 from apps.importacoes.tests.planilha import fazer_xlsx
 
 URL = f"{API}/importacoes/"
@@ -212,3 +214,204 @@ class TestePlanilha(TestCase):
         )
         self.assertEqual(corrigida.status_code, 200)
         self.assertEqual(corrigida.data["linhas"][linha["indice"]]["vira"], "despesa")
+
+
+class TestePlanilhaPorMes(TestCase):
+    """Uma aba por mês, sem coluna de data: blocos "Despesa" e "Ganhos"."""
+
+    def setUp(self):
+        self.cliente = cliente_autenticado("ana@exemplo.com")
+        mes = [
+            ["Despesa", None, None, None, "Ganhos", None, None, "Saldo", None],
+            [None, "Valor", "Parcela", None, None, "Valor", None, None, "Valor"],
+            ["Aluguel", 1000, "-", None, "Salário", 3000, None, "Despesa", 1300],
+            ["Sofá", 200, "5/10", None, "Total", 3000, None, "Ganho", 3000],
+            ["Energia", 0, None, None, None, None, None, None, None],
+            ["Spotify", 100, None, None, "Observações", None, None, None, None],
+            ["Total", 1300, None, None, None, None, None, None, None],
+            ["Casa", 900, None, None, None, None, None, None, None],
+            [],
+            ["Despesa Rebeca", None, None, None, None, None, None, None, None],
+            [None, "Valor", "Parcela", None, None, None, None, None, None],
+            ["Mãe", 65, "-", None, None, None, None, None, None],
+            ["Total", 65, None, None, None, None, None, None, None],
+        ]
+        digitado_errado = [["ç", None, None, None, "Ganhos"], *mes[1:4]]
+        conteudo = fazer_xlsx(
+            {
+                "Rascunho": [["Despesa"], ["Qualquer", 10]],
+                "Janeiro": mes,
+                "Fevereiro": digitado_errado,
+                "Fevereiro de novo": mes[:4],
+            }
+        )
+        self.resposta = self.cliente.post(
+            URL,
+            {
+                "tipo": "planilha",
+                "arquivo": SimpleUploadedFile("Despesas_2024.xlsx", conteudo),
+            },
+            format="multipart",
+        )
+
+    def test_le_os_blocos_de_cada_mes(self):
+        self.assertEqual(self.resposta.status_code, 201)
+        linhas = self.resposta.data["linhas"]
+        janeiro = {
+            linha["descricao"]: linha
+            for linha in linhas
+            if linha["data"] == "2024-01-01"
+        }
+        self.assertEqual(
+            set(janeiro),
+            {
+                "Aluguel",
+                "Sofá (parcela 5/10)",
+                "Spotify",
+                "Salário",
+                "Mãe · Despesa Rebeca",
+            },
+        )
+        self.assertEqual(janeiro["Aluguel"]["vira"], "despesa")
+        self.assertEqual(janeiro["Salário"]["vira"], "renda")
+        self.assertTrue(janeiro["Aluguel"]["selecionada"])
+        # Bloco de outra pessoa vem desmarcado.
+        self.assertFalse(janeiro["Mãe · Despesa Rebeca"]["selecionada"])
+
+    def test_titulo_com_erro_e_aba_repetida(self):
+        fevereiro = [
+            linha
+            for linha in self.resposta.data["linhas"]
+            if linha["data"] == "2024-02-01"
+        ]
+        marcadas = {linha["descricao"] for linha in fevereiro if linha["selecionada"]}
+        self.assertEqual(marcadas, {"Aluguel", "Sofá (parcela 5/10)", "Salário"})
+        # A segunda aba de fevereiro vem toda desmarcada, com o nome da aba.
+        repetidas = [
+            linha
+            for linha in fevereiro
+            if "aba Fevereiro de novo" in linha["descricao"]
+        ]
+        self.assertEqual(len(repetidas), 3)
+        self.assertFalse(any(linha["selecionada"] for linha in repetidas))
+
+
+def _extrato(nome_aba):
+    """Formato que a detecção automática não entende: entrada e saída separadas."""
+    return fazer_xlsx(
+        {
+            nome_aba: [
+                ["Minhas contas"],
+                [],
+                ["Quando", "O quê", "Entrou", "Saiu"],
+                ["03/01/2024", "Salário", "4.000,00", ""],
+                ["05/01/2024", "Aluguel", "", "1.200,00"],
+                ["09/01/2024", "Mercado", "", 350.4],
+                ["", "Soma", 4000, 1550.4],
+            ]
+        }
+    )
+
+
+AJUSTE = {
+    "aba_exemplo": "Jan",
+    "blocos": [
+        {
+            "linha_cabecalho": 3,
+            "coluna_descricao": "B",
+            "tipo": "colunas_separadas",
+            "coluna_entrada": "C",
+            "coluna_saida": "D",
+            "data": "coluna",
+            "coluna_data": "A",
+            "parar_em": "soma",
+        }
+    ],
+}
+
+
+class TesteAjustePlanilha(TestCase):
+    """Formato livre: a pessoa diz as colunas na prévia e salva como modelo."""
+
+    def setUp(self):
+        self.cliente = cliente_autenticado("ana@exemplo.com")
+
+    def _previa(self, conteudo, mapeamento=None):
+        corpo = {"arquivo": SimpleUploadedFile("contas.xlsx", conteudo)}
+        if mapeamento:
+            corpo["mapeamento"] = json.dumps(mapeamento)
+        return self.cliente.post(f"{URL}previa-planilha/", corpo, format="multipart")
+
+    def test_previa_mostra_abas_e_nao_reconhece_sozinha(self):
+        resposta = self._previa(_extrato("Jan"))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.data["usando"], "automatico")
+        self.assertEqual(resposta.data["resultado"]["quantidade"], 0)
+        aba = resposta.data["abas"][0]
+        self.assertEqual(aba["nome"], "Jan")
+        self.assertEqual(aba["linhas"][2][:4], ["Quando", "O quê", "Entrou", "Saiu"])
+
+    def test_previa_com_ajuste_conta_os_lancamentos(self):
+        resposta = self._previa(_extrato("Jan"), AJUSTE)
+        self.assertEqual(resposta.status_code, 200)
+        resultado = resposta.data["resultado"]
+        self.assertEqual(resultado["quantidade"], 3)
+        salario = resultado["exemplos"][0]
+        self.assertEqual(salario["descricao"], "Salário")
+        self.assertTrue(salario["entrada"])
+        self.assertEqual(salario["valor"], "4000.00")
+        self.assertFalse(resultado["exemplos"][1]["entrada"])
+
+    def test_ajuste_invalido_diz_a_coluna_que_falta(self):
+        ruim = {"blocos": [{**AJUSTE["blocos"][0], "coluna_saida": ""}]}
+        resposta = self._previa(_extrato("Jan"), ruim)
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("coluna_saida", str(resposta.data["erros"]))
+
+    def test_importa_salva_modelo_e_usa_no_proximo_arquivo(self):
+        resposta = self.cliente.post(
+            URL,
+            {
+                "tipo": "planilha",
+                "arquivo": SimpleUploadedFile("contas.xlsx", _extrato("Jan")),
+                "mapeamento": json.dumps(AJUSTE),
+                "salvar_modelo": "true",
+                "nome_modelo": "Minhas contas",
+            },
+            format="multipart",
+        )
+        self.assertEqual(resposta.status_code, 201)
+        vira = {linha["descricao"]: linha["vira"] for linha in resposta.data["linhas"]}
+        self.assertEqual(
+            vira, {"Salário": "renda", "Aluguel": "despesa", "Mercado": "despesa"}
+        )
+        modelo = ModeloPlanilha.objects.get(nome="Minhas contas")
+        self.assertEqual(modelo.mapeamento["blocos"][0]["cabecalhos"]["B"], "o que")
+
+        # Arquivo novo, aba com outro nome e o mesmo cabeçalho: usa o modelo.
+        previa = self._previa(_extrato("Fevereiro"))
+        self.assertEqual(previa.data["usando"], "modelo")
+        self.assertEqual(previa.data["modelo"]["nome"], "Minhas contas")
+        self.assertEqual(previa.data["resultado"]["quantidade"], 3)
+
+        lista = self.cliente.get(f"{URL}modelos/")
+        self.assertEqual(len(lista.data["modelos"]), 1)
+        excluido = self.cliente.delete(f"{URL}modelos/{modelo.pk}/")
+        self.assertEqual(excluido.status_code, 200)
+        self.assertEqual(self._previa(_extrato("Março")).data["usando"], "automatico")
+
+    def test_modelo_de_outra_pessoa_nao_aparece(self):
+        outra = cliente_autenticado("bia@exemplo.com")
+        outra.post(
+            URL,
+            {
+                "tipo": "planilha",
+                "arquivo": SimpleUploadedFile("contas.xlsx", _extrato("Jan")),
+                "mapeamento": json.dumps(AJUSTE),
+                "salvar_modelo": "true",
+                "nome_modelo": "Da Bia",
+            },
+            format="multipart",
+        )
+        self.assertEqual(self.cliente.get(f"{URL}modelos/").data["modelos"], [])
+        self.assertEqual(self._previa(_extrato("Jan")).data["usando"], "automatico")

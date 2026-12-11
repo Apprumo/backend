@@ -1,7 +1,11 @@
 """Leitura de OFX, CSV e planilha do Excel .xlsx (§13.2).
 
-Devolve `[{data, descricao, valor, categoria, tipo, forma}]`, valor com sinal; as três
-últimas só vêm de colunas da planilha (ou do CSV) quando existem.
+Devolve `[{data, descricao, valor, categoria, tipo, forma, marcar}]`, valor com sinal;
+as quatro últimas só vêm da planilha (ou do CSV) quando existem. `marcar=False` pede
+que a linha venha desmarcada na revisão.
+
+Planilha: cada aba é lida como tabela (colunas de data, descrição e valor) ou, sem
+elas, como aba de um mês ("Janeiro", "Fev 2026"…) com blocos "Despesa" e "Ganhos".
 
 O arquivo não é guardado: é lido em memória e descartado.
 """
@@ -9,6 +13,7 @@ O arquivo não é guardado: é lido em memória e descartado.
 import csv
 import io
 import re
+import unicodedata
 import zipfile
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -218,7 +223,7 @@ def _textos_compartilhados(arquivo_zip):
 
 
 def _abas(arquivo_zip):
-    """Caminhos das abas, na ordem da planilha."""
+    """(nome, caminho) das abas, na ordem da planilha."""
     livro = ElementTree.fromstring(arquivo_zip.read("xl/workbook.xml"))
     relacoes = ElementTree.fromstring(arquivo_zip.read("xl/_rels/workbook.xml.rels"))
     alvos = {r.get("Id"): r.get("Target") for r in relacoes}
@@ -226,7 +231,8 @@ def _abas(arquivo_zip):
     for aba in livro.iter(f"{{{NS['m']}}}sheet"):
         alvo = alvos.get(aba.get(NS_REL), "")
         alvo = alvo.lstrip("/")
-        caminhos.append(alvo if alvo.startswith("xl/") else f"xl/{alvo}")
+        caminho = alvo if alvo.startswith("xl/") else f"xl/{alvo}"
+        caminhos.append((aba.get("name") or "", caminho))
     return caminhos
 
 
@@ -244,28 +250,245 @@ def _linhas_da_aba(arquivo_zip, caminho, textos):
             elif tipo == "inlineStr":
                 texto = "".join(t.text or "" for t in celula.iter(f"{{{NS['m']}}}t"))
             celulas[_coluna(celula.get("r"))] = texto
+        # Linha vazia não vem no arquivo: completa para o número da linha bater
+        # com o do Excel (o ajuste de colunas usa "linha do cabeçalho").
+        numero = int(linha.get("r") or len(linhas) + 1)
+        while len(linhas) < numero - 1:
+            linhas.append([])
         if celulas:
             linhas.append([celulas.get(i, "") for i in range(max(celulas) + 1)])
+        else:
+            linhas.append([])
     return linhas
 
 
-def ler_xlsx(conteudo):
-    """Todas as abas: em cada uma, acha o cabeçalho e lê as linhas."""
+# ---- Aba de um mês: blocos "Despesa" e "Ganhos" com nome e valor, sem data ----
+
+MESES = (
+    "jan",
+    "fev",
+    "mar",
+    "abr",
+    "mai",
+    "jun",
+    "jul",
+    "ago",
+    "set",
+    "out",
+    "nov",
+    "dez",
+)
+NOMES_DOS_MESES = (
+    "janeiro",
+    "fevereiro",
+    "marco",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+)
+BLOCOS_SAIDA = ("despesa", "despesas", "gasto", "gastos", "saida", "saidas")
+BLOCOS_ENTRADA = ("ganho", "ganhos", "receita", "receitas", "renda", "rendas")
+BLOCOS_ENTRADA += ("entrada", "entradas")
+PARCELA = re.compile(r"^\d{1,2}/\d{1,2}( e \d{1,2}/\d{1,2})*$")
+
+
+def _normal(texto):
+    sem_acento = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore")
+    return " ".join(sem_acento.decode().lower().split())
+
+
+def mes_da_aba(nome, ano_padrao):
+    """'Janeiro' → (ano_padrao, 1); 'Fev 2026' → (2026, 2). Sem mês → None."""
+    palavras = re.findall(r"[a-z]+|\d{4}", _normal(nome))
+    # Nome inteiro ou abreviado ("Março", "mar"); "Outros" não é outubro.
+    mes = next(
+        (
+            MESES.index(p[:3]) + 1
+            for p in palavras
+            if p[:3] in MESES and p in (p[:3], NOMES_DOS_MESES[MESES.index(p[:3])])
+        ),
+        None,
+    )
+    if mes is None:
+        return None
+    ano = next(
+        (int(p) for p in palavras if p.isdigit() and 2000 <= int(p) <= 2100), None
+    )
+    return ano or ano_padrao, mes
+
+
+def _bloco(texto):
+    """'Despesa' → ('saida', True); 'Despesa Rebeca' → ('saida', False)."""
+    palavras = _normal(texto).split()
+    if not palavras:
+        return None
+    if palavras[0] in BLOCOS_SAIDA:
+        return "saida", len(palavras) == 1
+    if palavras[0] in BLOCOS_ENTRADA:
+        return "entrada", len(palavras) == 1
+    return None
+
+
+def _coluna_com(linhas, linha, coluna, palavra):
+    """Coluna, nas 2 linhas abaixo do título do bloco, cujo cabeçalho tem a palavra."""
+    for i in (linha, linha + 1, linha + 2):
+        if i >= len(linhas):
+            break
+        for j in range(coluna + 1, min(coluna + 4, len(linhas[i]))):
+            if palavra in _normal(linhas[i][j]):
+                return i, j
+    return None, None
+
+
+def titulos_da_aba(linhas):
+    """[(linha, coluna, título, (tipo, principal))] dos blocos de uma aba de mês."""
+    achados = []
+    for i, linha in enumerate(linhas):
+        titulos = {}
+        for c, texto in enumerate(linha):
+            bloco = _bloco(texto)
+            # Título de bloco: a célula da direita é vazia (no quadro "Saldo",
+            # "Despesa" é um rótulo com o total ao lado).
+            if bloco is not None and not _celula(linha, c + 1):
+                titulos[c] = bloco
+        _completar_titulo(linhas, i, titulos)
+        achados.extend((i, c, linha[c], bloco) for c, bloco in titulos.items())
+    return achados
+
+
+def ler_aba_mensal(nome, linhas, ano_padrao):
+    """Lê os blocos de uma aba de mês. Lançamentos no dia 1 do mês da aba."""
+    mes = mes_da_aba(nome, ano_padrao)
+    if mes is None:
+        return []
+    data = date(mes[0], mes[1], 1)
+    lancamentos = []
+    for i, c, titulo, bloco in titulos_da_aba(linhas):
+        lancamentos.extend(_ler_bloco(linhas, i, c, titulo, bloco, data))
+    return lancamentos
+
+
+def _completar_titulo(linhas, i, titulos):
+    """Título apagado ou com erro de digitação ("ç" no lugar de "Despesa").
+
+    Se a linha tem só um bloco conhecido e, na primeira coluna, há outro bloco
+    com "Valor" logo abaixo, ele é o do tipo que falta.
+    """
+    tipos = {tipo for tipo, _ in titulos.values()}
+    if len(titulos) != 1 or 0 in titulos or i + 1 >= len(linhas):
+        return
+    if "valor" in _normal(_celula(linhas[i + 1], 1)):
+        falta = "entrada" if "saida" in tipos else "saida"
+        titulos[0] = (falta, True)
+
+
+def colunas_do_bloco(linhas, i, c):
+    """(linha onde começam os valores, coluna do valor, coluna da parcela)."""
+    linha_valor, col_valor = _coluna_com(linhas, i, c, "valor")
+    if col_valor is None:
+        linha_valor, col_valor = i, c + 1
+    _, col_parcela = _coluna_com(linhas, i, c, "parcela")
+    return max(i, linha_valor) + 1, col_valor, col_parcela
+
+
+def _ler_bloco(linhas, i, c, titulo, bloco, data):
+    tipo, principal = bloco
+    inicio, col_valor, col_parcela = colunas_do_bloco(linhas, i, c)
+    lancamentos = []
+    for linha in linhas[inicio:]:
+        rotulo = _celula(linha, c)
+        normal = _normal(rotulo)
+        if normal.startswith("total") or _bloco(rotulo):
+            break
+        try:
+            valor = ler_valor(_celula(linha, col_valor))
+        except ErroLeitura:
+            continue
+        if not rotulo or valor == 0:
+            continue
+        descricao = rotulo
+        parcela = _celula(linha, col_parcela)
+        if PARCELA.match(parcela):
+            descricao = f"{descricao} (parcela {parcela})"
+        if not principal:
+            descricao = f"{descricao} · {' '.join(titulo.split())}"
+        lancamentos.append(
+            {
+                "data": data,
+                "descricao": descricao[:120],
+                "valor": abs(valor),
+                "tipo": tipo,
+                # Bloco de outra pessoa ("Despesa Rebeca") ou valor negativo:
+                # vem desmarcado para você decidir.
+                "marcar": principal and valor > 0,
+            }
+        )
+    return lancamentos
+
+
+def _marcar_repetidas_e_futuras(nome, lancamentos, meses_lidos):
+    """Segunda aba do mesmo mês e meses ainda por vir (planejamento): desmarcados."""
+    if not lancamentos:
+        return
+    mes = lancamentos[0]["data"]
+    repetida = mes in meses_lidos
+    meses_lidos.add(mes)
+    futura = mes > date.today().replace(day=1)
+    for lancamento in lancamentos:
+        if repetida:
+            lancamento["descricao"] = f"{lancamento['descricao']} · aba {nome}"[:120]
+        if repetida or futura:
+            lancamento["marcar"] = False
+
+
+def abas_xlsx(conteudo):
+    """[(nome da aba, linhas de células em texto)], na ordem da planilha."""
     try:
         with zipfile.ZipFile(io.BytesIO(conteudo)) as arquivo_zip:
             textos = _textos_compartilhados(arquivo_zip)
-            lancamentos = []
-            for caminho in _abas(arquivo_zip):
-                linhas = _linhas_da_aba(arquivo_zip, caminho, textos)
-                lancamentos.extend(ler_tabela(linhas, exigir_cabecalho=True))
-            return lancamentos
+            return [
+                (nome, _linhas_da_aba(arquivo_zip, caminho, textos))
+                for nome, caminho in _abas(arquivo_zip)
+            ]
     except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as erro:
         raise ErroLeitura(
             "Não foi possível ler a planilha. Salve como .xlsx no Excel."
         ) from erro
 
 
-def ler_arquivo(arquivo):
+def ler_automatico(abas, ano_padrao=None):
+    """Cada aba como tabela (com cabeçalho) ou, sem ele, como aba de um mês."""
+    ano_padrao = ano_padrao or date.today().year
+    lancamentos = []
+    meses_lidos = set()
+    for nome, linhas in abas:
+        da_aba = ler_tabela(linhas, exigir_cabecalho=True)
+        if not da_aba:
+            da_aba = ler_aba_mensal(nome, linhas, ano_padrao)
+            _marcar_repetidas_e_futuras(nome, da_aba, meses_lidos)
+        for lancamento in da_aba:
+            lancamento["aba"] = nome
+        lancamentos.extend(da_aba)
+    return lancamentos
+
+
+def ler_xlsx(conteudo, ano_padrao=None):
+    return ler_automatico(abas_xlsx(conteudo), ano_padrao)
+
+
+def ano_do_nome(nome_arquivo):
+    """Aba "Janeiro" sem ano: usa o ano do nome do arquivo ("Gastos_2025.xlsx")."""
+    ano = re.search(r"(?<!\d)(20\d{2})(?!\d)", nome_arquivo or "")
+    return int(ano.group(1)) if ano else None
+
+
+def _validar_arquivo(arquivo):
     if arquivo.size > LIMITE_BYTES:
         raise ErroLeitura("O arquivo passa de 10 MB.")
     formato = formato_do(arquivo.name)
@@ -276,12 +499,41 @@ def ler_arquivo(arquivo):
             "Leitura de PDF ainda não foi testada para este banco. "
             "Exporte o extrato em OFX ou CSV no app do banco."
         )
+    return formato
+
+
+def abrir_planilha(arquivo):
+    """(formato, abas) de um .xlsx ou CSV, para a prévia e o mapeamento."""
+    formato = _validar_arquivo(arquivo)
+    if formato == "ofx":
+        raise ErroLeitura("OFX já vem organizado: importe como extrato da conta.")
     conteudo = arquivo.read()
     if formato == "xlsx":
-        linhas = ler_xlsx(conteudo)
+        return formato, abas_xlsx(conteudo)
+    texto = _texto(conteudo)
+    try:
+        dialeto = csv.Sniffer().sniff(texto[:4096], delimiters=";,\t")
+    except csv.Error:
+        separador = ";" if texto.count(";") > texto.count(",") else ","
+        dialeto = type("Dialeto", (csv.excel,), {"delimiter": separador})
+    return formato, [(arquivo.name, list(csv.reader(io.StringIO(texto), dialeto)))]
+
+
+NENHUM_LANCAMENTO = (
+    "Nenhum lançamento encontrado no arquivo. Na planilha, use colunas de "
+    'data, descrição e valor, abas com o nome do mês e blocos "Despesa" e '
+    '"Ganhos", ou ajuste as colunas na prévia.'
+)
+
+
+def ler_arquivo(arquivo):
+    formato = _validar_arquivo(arquivo)
+    conteudo = arquivo.read()
+    if formato == "xlsx":
+        linhas = ler_xlsx(conteudo, ano_do_nome(arquivo.name))
     else:
         texto = _texto(conteudo)
         linhas = ler_ofx(texto) if formato == "ofx" else ler_csv(texto)
     if not linhas:
-        raise ErroLeitura("Nenhum lançamento encontrado no arquivo.")
+        raise ErroLeitura(NENHUM_LANCAMENTO)
     return formato, linhas
