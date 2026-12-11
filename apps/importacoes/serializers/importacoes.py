@@ -7,6 +7,7 @@ from apps.amigos.serializers.amigos import CompartilhamentoSerializer
 from apps.cartoes.models import Cartao
 from apps.contas.models import ContaBancaria
 from apps.importacoes.models import TipoImportacao
+from apps.financeiro.enums.forma_pagamento import MAXIMO_PARCELAS, MINIMO_PARCELAS
 from apps.importacoes.services.classificacao import (
     VIRA_CONTA,
     VIRA_FATURA,
@@ -220,6 +221,10 @@ class CorrecaoSerializer(serializers.Serializer):
     )
     investimento = serializers.UUIDField(required=False, allow_null=True)
     objetivo = serializers.UUIDField(required=False, allow_null=True)
+    cartao = serializers.UUIDField(required=False, allow_null=True)
+    numero_parcelas = serializers.IntegerField(
+        required=False, allow_null=True, min_value=MINIMO_PARCELAS, max_value=MAXIMO_PARCELAS
+    )
     selecionada = serializers.BooleanField(required=False)
     compartilhamento = serializers.JSONField(required=False, allow_null=True)
 
@@ -267,7 +272,9 @@ def aplicar_correcao(linha, dados):
         linha["data"] = dados["data"].isoformat()
     if "valor" in dados:
         linha["valor"] = str(dados["valor"])
-    for campo in ("categoria", "investimento", "objetivo"):
+    for campo in ("categoria", "investimento", "objetivo", "cartao"):
         if campo in dados:
             linha[campo] = str(dados[campo]) if dados[campo] else None
+    if "numero_parcelas" in dados:
+        linha["numero_parcelas"] = dados["numero_parcelas"] or None
     return linha

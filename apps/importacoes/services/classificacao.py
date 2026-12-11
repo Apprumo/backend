@@ -37,7 +37,7 @@ VIRA_CONTA = (
     "ignorar",
 )
 VIRA_FATURA = ("compra", "concilia_parcela", "estorno", "pagamento_fatura", "ignorar")
-VIRA_PLANILHA = ("despesa", "despesa_vale", "renda", "renda_vale", "ignorar")
+VIRA_PLANILHA = ("despesa", "despesa_vale", "renda", "renda_vale", "compra", "ignorar")
 VIRAM_DESPESA = ("despesa", "compra", "despesa_vale")
 VIRAM_RENDA = ("renda", "renda_vale", "concilia_renda")
 
@@ -190,6 +190,10 @@ def _linha(indice, bruta, **campos):
         "nome": None,
         # Compra parcelada identificada na fatura, ainda não lançada: {numero, total}.
         "parcela": None,
+        # Cartão escolhido ao corrigir uma linha da planilha para "Compra no cartão".
+        "cartao": None,
+        # Quantidade de parcelas ao corrigir uma compra para parcelada.
+        "numero_parcelas": None,
     }
     linha.update(campos)
     return linha
@@ -373,7 +377,9 @@ def _da_planilha(usuario, indice, bruta, sem_sinal, categorias):
         return _linha(indice, bruta, situacao="ja_lancado", selecionada=False)
     nome = bruta.get("categoria")
     categoria = categorias.get(nome.lower()) if nome else None
-    if categoria is None and not nome:
+    # Sem categoria explícita na planilha (ou sem bater com nenhuma cadastrada),
+    # tenta adivinhar do mesmo jeito que extrato e fatura.
+    if categoria is None:
         categoria = sugerir_categoria(usuario, descricao)
     return _linha(
         indice,
@@ -381,21 +387,28 @@ def _da_planilha(usuario, indice, bruta, sem_sinal, categorias):
         vira="despesa_vale" if vale else "despesa",
         categoria=categoria,
         categoria_nome=None if categoria else nome,
+        # Mostra o badge "parcela N/T" mesmo sem conta nem cartão (J29): ao corrigir,
+        # dá pra virar "Compra no cartão" com as parcelas já sugeridas.
+        parcela=_parcela_detectada(descricao),
     )
 
 
 def classificar(importacao, brutas):
     linhas = []
+    # Fora do período informado nunca vira nada: nem mostra (não dá pra importar mesmo).
+    dentro_do_periodo = [
+        bruta
+        for bruta in sorted(brutas, key=lambda b: b["data"])
+        if importacao.periodo_inicio <= bruta["data"] <= importacao.periodo_fim
+    ]
     # Sem nenhum valor negativo, linha sem "tipo" é gasto (planilha de despesas).
-    sem_sinal = all(b["valor"] >= ZERO for b in brutas)
+    sem_sinal = all(b["valor"] >= ZERO for b in dentro_do_periodo)
     categorias = {
         c.nome.lower(): str(c.pk)
         for c in Categoria.objects.filter(usuario=importacao.usuario)
     }
-    for indice, bruta in enumerate(sorted(brutas, key=lambda b: b["data"])):
-        if not importacao.periodo_inicio <= bruta["data"] <= importacao.periodo_fim:
-            linhas.append(_linha(indice, bruta, situacao="fora", selecionada=False))
-        elif importacao.tipo == "planilha":
+    for indice, bruta in enumerate(dentro_do_periodo):
+        if importacao.tipo == "planilha":
             linha = _da_planilha(
                 importacao.usuario, indice, bruta, sem_sinal, categorias
             )

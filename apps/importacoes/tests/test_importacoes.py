@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
-from apps.financeiro.models import Categoria
+from apps.financeiro.models import Categoria, Despesa
 from apps.financeiro.tests.apoio import (
     API,
     cliente_autenticado,
@@ -15,6 +15,7 @@ from apps.financeiro.tests.apoio import (
 )
 from apps.importacoes.models import ModeloPlanilha
 from apps.importacoes.tests.planilha import fazer_xlsx
+from apps.parcelamentos.models import Parcela
 
 URL = f"{API}/importacoes/"
 
@@ -62,13 +63,12 @@ class TesteImportacao(TestCase):
         resposta = self._enviar()
         self.assertEqual(resposta.status_code, 201)
         linhas = resposta.data["linhas"]
-        self.assertEqual(len(linhas), 4)
+        # A linha "Fora do periodo" nem aparece: fora do período informado nunca vira nada.
+        self.assertEqual(len(linhas), 3)
         self.assertEqual(linhas[0]["vira"], "despesa")
         self.assertTrue(linhas[0]["selecionada"])
         self.assertEqual(linhas[1]["vira"], "concilia_despesa")
         self.assertEqual(linhas[2]["vira"], "renda")
-        self.assertEqual(linhas[3]["situacao"], "fora")
-        self.assertFalse(linhas[3]["selecionada"])
         self.assertEqual(Decimal(resposta.data["totais"]["entradas"]), Decimal("1500"))
 
     def test_corrige_e_confirma(self):
@@ -278,6 +278,75 @@ class TestePlanilha(TestCase):
         )
         self.assertEqual(corrigida.status_code, 200)
         self.assertEqual(corrigida.data["linhas"][linha["indice"]]["vira"], "despesa")
+
+
+class TestePlanilhaComCompraParcelada(TestCase):
+    """Bug: planilha com extrato de cartão virava despesa avulsa "no cartão",
+    sem parcelamento nem lançar as próximas faturas."""
+
+    def setUp(self):
+        self.cliente = cliente_autenticado("ana@exemplo.com")
+        self.casa = criar_categoria(self.cliente, "Casa")
+        self.cartao = criar_cartao(self.cliente).data["id"]
+        conteudo = fazer_xlsx(
+            {
+                "Nov 2099": [
+                    ["Data", "Descrição", "Valor"],
+                    ["03/11/2099", "Amazon Br *Amazon - Parcela 1/4", 97.25],
+                ],
+            }
+        )
+        self.resposta = self.cliente.post(
+            URL,
+            {
+                "tipo": "planilha",
+                "arquivo": SimpleUploadedFile("cartao.xlsx", conteudo),
+            },
+            format="multipart",
+        )
+
+    def test_linha_vem_com_a_parcela_detectada(self):
+        linha = self.resposta.data["linhas"][0]
+        self.assertEqual(linha["vira"], "despesa")
+        self.assertEqual(linha["parcela"], {"numero": 1, "total": 4})
+
+    def test_corrigir_para_compra_no_cartao_gera_as_parcelas(self):
+        id_ = self.resposta.data["id"]
+        linha = self.resposta.data["linhas"][0]
+        corrigida = self.cliente.patch(
+            f"{URL}{id_}/linhas/{linha['indice']}/",
+            {
+                "vira": "compra",
+                "categoria": str(self.casa),
+                "cartao": self.cartao,
+                "numero_parcelas": 4,
+                "valor": "389.00",
+            },
+            format="json",
+        )
+        self.assertEqual(corrigida.status_code, 200)
+        confirmada = self.cliente.post(f"{URL}{id_}/confirmar/")
+        self.assertEqual(confirmada.status_code, 200)
+        self.assertEqual(confirmada.data["quantidade"], 1)
+        despesa = Despesa.objects.get(usuario__email="ana@exemplo.com")
+        self.assertEqual(despesa.forma_pagamento, "parcelado")
+        self.assertEqual(str(despesa.cartao_id), self.cartao)
+        self.assertEqual(despesa.numero_parcelas, 4)
+        parcelas = list(Parcela.objects.filter(despesa=despesa).order_by("numero"))
+        self.assertEqual(len(parcelas), 4)
+        self.assertEqual(sum(p.valor for p in parcelas), Decimal("389.00"))
+
+    def test_sem_escolher_o_cartao_nao_confirma(self):
+        id_ = self.resposta.data["id"]
+        linha = self.resposta.data["linhas"][0]
+        self.cliente.patch(
+            f"{URL}{id_}/linhas/{linha['indice']}/",
+            {"vira": "compra", "categoria": str(self.casa)},
+            format="json",
+        )
+        confirmada = self.cliente.post(f"{URL}{id_}/confirmar/")
+        self.assertEqual(confirmada.status_code, 400)
+        self.assertIn(str(linha["indice"]), confirmada.data["erros"]["linhas"])
 
 
 class TestePlanilhaPorMes(TestCase):
