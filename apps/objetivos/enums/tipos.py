@@ -33,6 +33,7 @@ class OrigemMovimentacao(models.TextChoices):
     GUARDAR_TODO_MES = "guardar_todo_mes", "Guardar todo mês"
     EXCLUSAO = "exclusao", "Exclusão do objetivo"
     SALDO_INICIAL = "saldo_inicial", "Já guardado antes"
+    IMPORTACAO = "importacao", "Importação de extrato"
 
 
 class SituacaoConfirmacao(models.TextChoices):

@@ -19,6 +19,8 @@ from apps.financeiro.services.despesas_do_mes import ocorre_no_mes
 from apps.financeiro.services.rendas_do_mes import rendas_do_mes
 from apps.investimentos.enums.tipos import StatusAtivo
 from apps.investimentos.models import Investimento
+from apps.objetivos.enums.tipos import StatusObjetivo
+from apps.objetivos.models import Objetivo
 
 ZERO = Decimal("0.00")
 
@@ -30,6 +32,8 @@ VIRA_CONTA = (
     "concilia_renda",
     "pagar_fatura",
     "investimento",
+    "aporte_objetivo",
+    "resgate_objetivo",
     "ignorar",
 )
 VIRA_FATURA = ("compra", "concilia_parcela", "estorno", "pagamento_fatura", "ignorar")
@@ -57,12 +61,41 @@ PALAVRAS_VALE = {
 
 PALAVRAS_FATURA = ("fatura", "pagto cartao", "pagamento cartao", "pag cartao")
 PALAVRAS_INVESTIMENTO = ("aplic", "invest", "cdb", "tesouro", "lci", "lca")
+# RDB do Nubank é caixinha (objetivo), não ativo da carteira (investimentos vêm do Inter).
+PALAVRAS_RDB = ("rdb",)
 PARCELA = re.compile(r"(\d{1,2})\s*/\s*(\d{1,2})\b")
+PALAVRAS_PIX = ("pix",)
+# "Transferência recebida pelo Pix - FULANO - ...": pega o nome entre o "Pix" e o próximo "-".
+PIX_CONTRAPARTE = re.compile(r"pix\s*-\s*([^-]+?)\s*-", re.IGNORECASE)
 
 
 def _tem(texto, palavras):
     texto = texto.lower()
     return any(p in texto for p in palavras)
+
+
+def _eh_pix(descricao):
+    return _tem(descricao, PALAVRAS_PIX)
+
+
+def _nome_curto_pix(descricao, entrada):
+    """Nome resumido para linha de Pix (categoria/descrição completa some da tabela de revisão)."""
+    achado = PIX_CONTRAPARTE.search(descricao)
+    contraparte = achado.group(1).strip() if achado else None
+    prefixo = "Pix recebido" if entrada else "Pix enviado"
+    return f"{prefixo} — {contraparte}" if contraparte else prefixo
+
+
+def _categoria_pix(usuario):
+    categoria = Categoria.objects.filter(usuario=usuario, nome__iexact="Pix").first()
+    return str(categoria.pk) if categoria else None
+
+
+def _parcela_detectada(descricao):
+    achado = PARCELA.search(descricao)
+    if not achado:
+        return None
+    return {"numero": int(achado.group(1)), "total": int(achado.group(2))}
 
 
 def sugerir_categoria(usuario, descricao):
@@ -122,6 +155,20 @@ def _ativo_sugerido(usuario, descricao):
     return str(ativos[0].pk)
 
 
+def _objetivo_sugerido(usuario, descricao):
+    objetivos = list(
+        Objetivo.objects.filter(usuario=usuario, status=StatusObjetivo.ATIVO)
+    )
+    if not objetivos:
+        return None
+    texto = descricao.lower()
+    for objetivo in objetivos:
+        if any(p in texto for p in objetivo.nome.lower().split() if len(p) >= 3):
+            return str(objetivo.pk)
+    # Só uma caixinha ativa: sugere ela; com mais de uma, deixa o usuário escolher.
+    return str(objetivos[0].pk) if len(objetivos) == 1 else None
+
+
 def _linha(indice, bruta, **campos):
     linha = {
         "indice": indice,
@@ -135,8 +182,14 @@ def _linha(indice, bruta, **campos):
         "referencia": None,
         "mes_referencia": None,
         "investimento": None,
+        "objetivo": None,
         "compartilhamento": None,
         "categoria_nome": None,
+        # Nome curto para a tabela de revisão (ex.: Pix); a descrição completa
+        # continua em "descricao" e só aparece ao abrir "Corrigir".
+        "nome": None,
+        # Compra parcelada identificada na fatura, ainda não lançada: {numero, total}.
+        "parcela": None,
     }
     linha.update(campos)
     return linha
@@ -145,6 +198,16 @@ def _linha(indice, bruta, **campos):
 def _da_conta(usuario, indice, bruta):
     valor = abs(bruta["valor"])
     data, descricao = bruta["data"], bruta["descricao"]
+    if _tem(descricao, PALAVRAS_RDB):
+        objetivo = _objetivo_sugerido(usuario, descricao)
+        # Resgate RDB: dinheiro volta pra conta (entrada). Aplicação RDB: sai da conta.
+        if bruta["valor"] > ZERO:
+            return _linha(
+                indice, bruta, vira="resgate_objetivo", situacao="objetivo", objetivo=objetivo
+            )
+        return _linha(
+            indice, bruta, vira="aporte_objetivo", situacao="objetivo", objetivo=objetivo
+        )
     if bruta["valor"] > ZERO:
         mes = primeiro_dia(data)
         for renda in rendas_do_mes(usuario, mes):
@@ -156,7 +219,8 @@ def _da_conta(usuario, indice, bruta):
                     situacao="concilia",
                     referencia=str(renda.pk),
                 )
-        return _linha(indice, bruta, vira="renda")
+        nome = _nome_curto_pix(descricao, True) if _eh_pix(descricao) else None
+        return _linha(indice, bruta, vira="renda", nome=nome)
     if _ja_lancada(usuario, data, valor, descricao):
         return _linha(indice, bruta, situacao="ja_lancado", selecionada=False)
     conta = _conta_a_pagar(usuario, data, valor)
@@ -191,6 +255,16 @@ def _da_conta(usuario, indice, bruta):
                 situacao="carteira",
                 investimento=ativo,
             )
+    if _eh_pix(descricao):
+        categoria_pix = _categoria_pix(usuario)
+        return _linha(
+            indice,
+            bruta,
+            vira="despesa",
+            categoria=categoria_pix,
+            categoria_nome=None if categoria_pix else "Pix",
+            nome=_nome_curto_pix(descricao, False),
+        )
     return _linha(
         indice, bruta, vira="despesa", categoria=sugerir_categoria(usuario, descricao)
     )
@@ -226,20 +300,42 @@ def _da_fatura(usuario, cartao, indice, bruta):
             categoria=sugerir_categoria(usuario, descricao),
         )
     if _tem(descricao, ("pagamento", "pgto", "pag fatura")):
-        return _linha(indice, bruta, vira="pagamento_fatura", situacao="paga_fatura")
+        # Não é despesa nova: já vem desmarcado, igual a um lançamento já reconhecido.
+        return _linha(
+            indice,
+            bruta,
+            vira="pagamento_fatura",
+            situacao="paga_fatura",
+            selecionada=False,
+        )
     if _ja_lancada(usuario, data, valor, descricao, cartao):
         return _linha(indice, bruta, situacao="ja_lancado", selecionada=False)
-    parcela = _parcela_lancada(usuario, cartao, descricao, valor)
-    if parcela is not None:
+    parcela_existente = _parcela_lancada(usuario, cartao, descricao, valor)
+    if parcela_existente is not None:
         return _linha(
             indice,
             bruta,
             vira="concilia_parcela",
             situacao="concilia",
-            referencia=str(parcela.pk),
+            referencia=str(parcela_existente.pk),
+        )
+    if _eh_pix(descricao):
+        categoria_pix = _categoria_pix(usuario)
+        return _linha(
+            indice,
+            bruta,
+            vira="compra",
+            categoria=categoria_pix,
+            categoria_nome=None if categoria_pix else "Pix",
+            nome=_nome_curto_pix(descricao, False),
+            parcela=_parcela_detectada(descricao),
         )
     return _linha(
-        indice, bruta, vira="compra", categoria=sugerir_categoria(usuario, descricao)
+        indice,
+        bruta,
+        vira="compra",
+        categoria=sugerir_categoria(usuario, descricao),
+        parcela=_parcela_detectada(descricao),
     )
 
 

@@ -19,7 +19,13 @@ from apps.financeiro.helpers.mes import primeiro_dia, somar_meses
 from apps.financeiro.models import Categoria, Despesa, PagamentoDespesa, Renda
 from apps.importacoes.models import SituacaoImportacao
 from apps.investimentos.models import Investimento
-from apps.investimentos.services.operacoes import ErroInvestimento, aportar
+from apps.investimentos.services.operacoes import ErroInvestimento
+from apps.investimentos.services.operacoes import aportar as aportar_investimento
+from apps.objetivos.enums.tipos import OrigemMovimentacao, StatusObjetivo
+from apps.objetivos.models import Objetivo
+from apps.objetivos.services.aportes import ErroObjetivo
+from apps.objetivos.services.aportes import aportar as aportar_objetivo
+from apps.objetivos.services.aportes import resgatar as resgatar_objetivo
 
 PRECISA_CATEGORIA = ("despesa", "compra", "estorno", "despesa_vale")
 ORDEM = {"renda": 0, "renda_vale": 0, "concilia_renda": 0}
@@ -58,6 +64,10 @@ def _categoria_por_nome(usuario, nome, por):
 def _validar(usuario, linhas, por=None):
     categorias = {str(c.pk): c for c in Categoria.objects.filter(usuario=usuario)}
     ativos = {str(a.pk): a for a in Investimento.objects.filter(usuario=usuario)}
+    objetivos = {
+        str(o.pk): o
+        for o in Objetivo.objects.filter(usuario=usuario, status=StatusObjetivo.ATIVO)
+    }
     erros = {}
     for linha in linhas:
         nome = linha.get("categoria_nome")
@@ -70,9 +80,14 @@ def _validar(usuario, linhas, por=None):
                 erros[linha["indice"]] = "Escolha a categoria."
         if linha["vira"] == "investimento" and linha["investimento"] not in ativos:
             erros[linha["indice"]] = "Escolha o ativo da carteira."
+        if (
+            linha["vira"] in ("aporte_objetivo", "resgate_objetivo")
+            and linha.get("objetivo") not in objetivos
+        ):
+            erros[linha["indice"]] = "Escolha o objetivo (caixinha)."
     if erros:
         raise ErroConfirmacao(erros)
-    return categorias, ativos
+    return categorias, ativos, objetivos
 
 
 def _despesa(importacao, linha, categoria, por, valor=None, forma=None):
@@ -108,7 +123,7 @@ def confirmar_importacao(importacao, por=None):
         (linha for linha in importacao.linhas if linha["selecionada"]),
         key=lambda linha: (ORDEM.get(linha["vira"], 1), linha["data"]),
     )
-    categorias, ativos = _validar(usuario, marcadas, por)
+    categorias, ativos, objetivos = _validar(usuario, marcadas, por)
     quantidade = 0
     compartilhadas = 0
     erros = {}
@@ -165,8 +180,18 @@ def confirmar_importacao(importacao, por=None):
                     importacao.cartao, _fatura_anterior(importacao.cartao, data), por
                 )
             elif vira == "investimento":
-                aportar(ativos[linha["investimento"]], valor, data, True, por=por)
-        except (ErroDivisao, ErroInvestimento) as erro:
+                aportar_investimento(ativos[linha["investimento"]], valor, data, True, por=por)
+            elif vira == "aporte_objetivo":
+                aportar_objetivo(
+                    objetivos[linha["objetivo"]],
+                    valor,
+                    data,
+                    por,
+                    origem=OrigemMovimentacao.IMPORTACAO,
+                )
+            elif vira == "resgate_objetivo":
+                resgatar_objetivo(objetivos[linha["objetivo"]], valor, data, por)
+        except (ErroDivisao, ErroInvestimento, ErroObjetivo) as erro:
             erros[linha["indice"]] = str(erro)
             continue
         quantidade += 1

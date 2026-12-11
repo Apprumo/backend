@@ -11,6 +11,7 @@ from apps.financeiro.tests.apoio import (
     criar_cartao,
     criar_categoria,
     criar_despesa,
+    criar_renda,
 )
 from apps.importacoes.models import ModeloPlanilha
 from apps.importacoes.tests.planilha import fazer_xlsx
@@ -121,6 +122,69 @@ class TesteImportacao(TestCase):
         linhas = resposta.data["linhas"]
         self.assertEqual(linhas[0]["vira"], "compra")
         self.assertEqual(linhas[1]["vira"], "estorno")
+
+    def test_pix_recebido_ganha_nome_curto(self):
+        # Linha 2 do fixture OFX: "Pix recebido" (sem contraparte identificável).
+        linhas = self._enviar().data["linhas"]
+        self.assertEqual(linhas[2]["vira"], "renda")
+        self.assertEqual(linhas[2]["nome"], "Pix recebido")
+
+    def test_pix_enviado_sugere_categoria_pix(self):
+        ofx = (
+            b"OFXHEADER:100\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>\n"
+            b"<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20990510<TRNAMT>-80.00"
+            b"<MEMO>Transferencia enviada pelo Pix - Loja XYZ - CPF\n"
+            b"</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n"
+        )
+        linhas = self._enviar(conteudo=ofx).data["linhas"]
+        self.assertEqual(linhas[0]["vira"], "despesa")
+        self.assertEqual(linhas[0]["categoria_nome"], "Pix")
+        self.assertEqual(linhas[0]["nome"], "Pix enviado — Loja XYZ")
+        # Com a categoria "Pix" já cadastrada, vem sugerida em vez de "categoria_nome".
+        pix = criar_categoria(self.cliente, "Pix")
+        linhas2 = self._enviar(conteudo=ofx).data["linhas"]
+        self.assertEqual(linhas2[0]["categoria"], str(pix))
+        self.assertIsNone(linhas2[0]["categoria_nome"])
+
+    def test_pagamento_de_fatura_anterior_vem_desmarcado(self):
+        cartao = criar_cartao(self.cliente).data["id"]
+        csv = (
+            "Data;Descrição;Valor\n"
+            "02/05/2099;Pagamento de fatura anterior;500,00\n"
+            "03/05/2099;Loja Y 3/12;90,00\n"
+        ).encode()
+        linhas = self._enviar(
+            conteudo=csv, nome="fatura.csv", tipo="fatura", conta=None, cartao=cartao
+        ).data["linhas"]
+        self.assertEqual(linhas[0]["vira"], "pagamento_fatura")
+        self.assertEqual(linhas[0]["situacao"], "paga_fatura")
+        self.assertFalse(linhas[0]["selecionada"])
+        self.assertEqual(linhas[1]["parcela"], {"numero": 3, "total": 12})
+
+    def test_rdb_vira_aporte_e_resgate_de_objetivo(self):
+        # RDB do Nubank é caixinha (objetivo); investimentos vêm de outro banco.
+        criar_renda(self.cliente, valor="2000.00", tipo="extra", mes_referencia="2099-05")
+        objetivo_id = self.cliente.post(
+            f"{API}/objetivos/",
+            {"nome": "Viagem", "valor_alvo": "5000.00", "data_alvo": "2099-12-01"},
+            format="json",
+        ).data["id"]
+        ofx = (
+            b"OFXHEADER:100\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>\n"
+            b"<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20990510<TRNAMT>-300.00<MEMO>Aplicacao RDB\n"
+            b"<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20990512<TRNAMT>150.00<MEMO>Resgate RDB\n"
+            b"</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n"
+        )
+        importacao = self._enviar(conteudo=ofx).data
+        linhas = importacao["linhas"]
+        self.assertEqual(linhas[0]["vira"], "aporte_objetivo")
+        self.assertEqual(linhas[0]["objetivo"], objetivo_id)
+        self.assertEqual(linhas[1]["vira"], "resgate_objetivo")
+        self.assertEqual(linhas[1]["objetivo"], objetivo_id)
+        confirmada = self.cliente.post(f"{URL}{importacao['id']}/confirmar/")
+        self.assertEqual(confirmada.status_code, 200)
+        objetivo = self.cliente.get(f"{API}/objetivos/{objetivo_id}/").data
+        self.assertEqual(Decimal(objetivo["guardado"]), Decimal("150.00"))
 
     def test_pdf_e_recusado_com_dica(self):
         resposta = self._enviar(conteudo=b"%PDF-1.4", nome="extrato.pdf")

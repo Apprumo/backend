@@ -13,7 +13,14 @@ from apps.importacoes.services.classificacao import (
     VIRA_PLANILHA,
 )
 
-CORRIGIVEIS_CONTA = ("despesa", "renda", "investimento", "ignorar")
+CORRIGIVEIS_CONTA = (
+    "despesa",
+    "renda",
+    "investimento",
+    "aporte_objetivo",
+    "resgate_objetivo",
+    "ignorar",
+)
 CORRIGIVEIS_FATURA = ("compra", "estorno", "pagamento_fatura", "ignorar")
 TODAS = {"conta": VIRA_CONTA, "fatura": VIRA_FATURA, "planilha": VIRA_PLANILHA}
 CORRIGIVEIS = {
@@ -212,6 +219,7 @@ class CorrecaoSerializer(serializers.Serializer):
         max_length=80, required=False, allow_null=True, allow_blank=True
     )
     investimento = serializers.UUIDField(required=False, allow_null=True)
+    objetivo = serializers.UUIDField(required=False, allow_null=True)
     selecionada = serializers.BooleanField(required=False)
     compartilhamento = serializers.JSONField(required=False, allow_null=True)
 
@@ -259,7 +267,7 @@ def aplicar_correcao(linha, dados):
         linha["data"] = dados["data"].isoformat()
     if "valor" in dados:
         linha["valor"] = str(dados["valor"])
-    for campo in ("categoria", "investimento"):
+    for campo in ("categoria", "investimento", "objetivo"):
         if campo in dados:
             linha[campo] = str(dados[campo]) if dados[campo] else None
     return linha
