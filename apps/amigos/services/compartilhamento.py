@@ -19,8 +19,11 @@ from apps.amigos.services.meses import meses_da_despesa, parte_no_mes
 from apps.financeiro.enums.forma_pagamento import FormaPagamento
 from apps.financeiro.enums.situacao_despesa import SituacaoDespesa
 from apps.financeiro.helpers.ocorrencia import OcorrenciaDespesa
+from apps.notificacoes.enums.tipos import TipoNotificacao
+from apps.notificacoes.services import notificar
 
 ZERO = Decimal("0.00")
+ROTA_AMIGOS = "/amigos"
 ATIVAS = (SituacaoParticipacao.AGUARDANDO, SituacaoParticipacao.RECONHECIDA)
 
 
@@ -73,6 +76,13 @@ def compartilhar(despesa, divisao, amizades, partes_informadas=None, por=None):
             percentual=parte["percentual"],
             valor_acertado=acertado.get(parte["participante"].pk, ZERO),
             criado_por=por,
+        )
+        # Cada reenvio volta a "aguardando reconhecer" (§7.4): o amigo é avisado de novo.
+        notificar(
+            parte["participante"],
+            TipoNotificacao.DESPESA_COMPARTILHADA,
+            f"{despesa.usuario.nome} compartilhou uma despesa com você: {despesa.descricao}.",
+            rota=ROTA_AMIGOS,
         )
     return compartilhamento
 

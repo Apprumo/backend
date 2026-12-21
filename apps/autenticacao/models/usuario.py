@@ -12,6 +12,7 @@ from apps.comum.models.padrao import ModeloPadrao
 class Usuario(ModeloPadrao, AbstractBaseUser, PermissionsMixin):
     nome = models.CharField(max_length=150)
     email = models.EmailField(unique=True)
+    foto = models.ImageField(upload_to="perfis/", null=True, blank=True)
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     # Sobe a cada encerramento geral de sessões (redefinir senha, excluir conta).

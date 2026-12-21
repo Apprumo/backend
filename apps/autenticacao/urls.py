@@ -32,7 +32,7 @@ urlpatterns = [
     ),
     path(
         "auth/usuario/",
-        UsuarioViewSet.as_view({"get": "retrieve"}),
+        UsuarioViewSet.as_view({"get": "retrieve", "patch": "partial_update"}),
         name="auth-usuario",
     ),
     path(

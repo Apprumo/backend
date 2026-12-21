@@ -22,7 +22,8 @@ Toda resposta JSON inclui `mensagem` (texto para o cliente). Sucesso **não** us
 - `POST /auth/login/` — body: `email`, `senha` → 200 com `mensagem`, `access`, `refresh`; 429 acima de 30 tentativas/h por IP ou 10/h por e-mail
 - `POST /auth/refresh/` — body: `refresh` → 200 com `mensagem`, `access` e `refresh` (rotação; o anterior vai à blacklist)
 - `POST /auth/sair/` — body: `refresh` → 200 com `mensagem`; encerra a sessão deste dispositivo (refresh e access recusados na hora), sem afetar os outros
-- `GET /auth/usuario/` — Bearer → 200 com `mensagem`, `id`, `nome`, `email`, `criado_em`
+- `GET /auth/usuario/` — Bearer → 200 com `mensagem`, `id`, `nome`, `email`, `foto` (URL absoluta ou `null`), `criado_em`
+- `PATCH /auth/usuario/` (J30) — Bearer, multipart; tudo opcional (parcial): `nome`, `email` (400 se já usado por outra conta), `foto` (arquivo de imagem), `remover_foto` (bool; ignorado se `foto` vier junto) → 200 com os mesmos campos do `GET`
 - `POST /auth/usuario/excluir/` — Bearer → 200 com `mensagem` (exclusão lógica)
 - `POST /auth/recuperacao/` — body: `email` → 200 com `mensagem` e link `{FRONTEND_URL}/recuperar/nova#token=...`; 404 se não houver conta; 429 se passar do limite
 - `POST /auth/recuperacao/confirmar/` — body: `token`, `nova_senha` → 200 com `mensagem`, 400 ou 429
@@ -187,3 +188,13 @@ Campos do payload em português (`valor`, `data_vencimento`, `usuario` nunca env
 - `POST /importacoes/{id}/marcar/` — body: `selecionada` (marcar ou desmarcar todas)
 - `POST /importacoes/{id}/confirmar/` → `quantidade`, `compartilhadas`. Linha sem categoria (ou sem ativo, no aporte) → 400 com `erros.linhas` por índice; nada é gravado
 - `GET /importacoes/` → histórico das confirmadas (período, conta ou cartão, `confirmada_em`, `quantidade`)
+
+### Notificações (J31)
+
+- `GET /notificacoes/` → `mensagem`, `notificacoes[]` (até 30, mais nova primeiro: `id`, `tipo`, `mensagem`, `rota`, `lida`, `lida_em`, `criado_em`), `nao_lidas` (contagem)
+  - `tipo`: `convite_amizade`, `convite_aceito`, `convite_recusado`, `despesa_compartilhada`, `despesa_reconhecida`, `despesa_nao_reconhecida`
+  - `rota`: caminho do SPA para onde o clique leva (hoje sempre `/amigos`, ou vazio)
+- `POST /notificacoes/{id}/ler/` — marca uma como lida; de outro usuário → 404
+- `POST /notificacoes/ler-todas/` — marca todas as não lidas do usuário
+
+Criadas só por gatilhos reais (nenhuma de teste/mentira): convite de amizade recebido; convite aceito/recusado, para quem convidou; despesa compartilhada, para cada amigo (J27); reconhecida/não reconhecida, para quem lançou.

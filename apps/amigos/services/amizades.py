@@ -6,8 +6,11 @@ from django.utils import timezone
 from apps.amigos.enums.tipos import SituacaoAmizade, SituacaoParticipacao
 from apps.amigos.helpers.amizades import do_usuario
 from apps.amigos.models import Amizade, Participacao
+from apps.notificacoes.enums.tipos import TipoNotificacao
+from apps.notificacoes.services import notificar
 
 ABERTAS = (SituacaoAmizade.PENDENTE, SituacaoAmizade.ACEITA)
+ROTA_AMIGOS = "/amigos"
 
 
 def convidar(usuario, email, por=None):
@@ -22,12 +25,20 @@ def convidar(usuario, email, por=None):
         and abertas.filter(do_usuario(usuario)).filter(do_usuario(convidado)).exists()
     ):
         return None
-    return Amizade.objects.create(
+    amizade = Amizade.objects.create(
         solicitante=usuario,
         convidado=convidado,
         email_convidado=email,
         criado_por=por,
     )
+    # Sem conta ainda: o convite aparece quando a pessoa entrar com esse e-mail (sem notificação).
+    notificar(
+        convidado,
+        TipoNotificacao.CONVITE_AMIZADE,
+        f"{usuario.nome} quer ser seu amigo no Apprumo.",
+        rota=ROTA_AMIGOS,
+    )
+    return amizade
 
 
 def responder(amizade, usuario, aceitar):
@@ -36,6 +47,14 @@ def responder(amizade, usuario, aceitar):
     amizade.respondido_em = timezone.now()
     amizade.atualizado_por = usuario
     amizade.save()
+    tipo = TipoNotificacao.CONVITE_ACEITO if aceitar else TipoNotificacao.CONVITE_RECUSADO
+    verbo = "aceitou" if aceitar else "recusou"
+    notificar(
+        amizade.solicitante,
+        tipo,
+        f"{usuario.nome} {verbo} seu convite de amizade.",
+        rota=ROTA_AMIGOS,
+    )
 
 
 def cancelar(amizade, usuario):

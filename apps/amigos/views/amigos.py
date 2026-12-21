@@ -35,8 +35,11 @@ from apps.comum.helpers.resposta import resposta_erro, resposta_ok
 from apps.financeiro.helpers.rotas import UUID_REGEX
 from apps.financeiro.models import Categoria
 from apps.financeiro.serializers.mensagem import MensagemFinanceiroSerializer
+from apps.notificacoes.enums.tipos import TipoNotificacao
+from apps.notificacoes.services import notificar
 
 logger = logging.getLogger(__name__)
+ROTA_AMIGOS = "/amigos"
 
 MENSAGEM_CONVITE = "Convite enviado. Se a pessoa tiver conta, ela vai ver o pedido."
 MENSAGEM_AMIGO = "Amigo não encontrado."
@@ -243,6 +246,12 @@ class CompartilhadasViewSet(Base):
         pedido.atualizado_por = request.user
         pedido.save()
         logger.info("Despesa compartilhada reconhecida. id=%s", pedido.pk)
+        notificar(
+            pedido.compartilhamento.despesa.usuario,
+            TipoNotificacao.DESPESA_RECONHECIDA,
+            f"{request.user.nome} reconheceu a despesa compartilhada.",
+            rota=ROTA_AMIGOS,
+        )
         return resposta_ok("Despesa reconhecida. Sua parte entrou nas suas despesas.")
 
     @extend_schema(
@@ -259,6 +268,12 @@ class CompartilhadasViewSet(Base):
         pedido.atualizado_por = request.user
         pedido.save()
         logger.info("Despesa compartilhada não reconhecida. id=%s", pedido.pk)
+        notificar(
+            pedido.compartilhamento.despesa.usuario,
+            TipoNotificacao.DESPESA_NAO_RECONHECIDA,
+            f"{request.user.nome} não reconheceu a despesa compartilhada.",
+            rota=ROTA_AMIGOS,
+        )
         return resposta_ok("Pronto. Quem lançou vai ver que você não reconheceu.")
 
     @extend_schema(

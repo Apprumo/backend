@@ -85,6 +85,7 @@ INSTALLED_APPS = [
     "apps.amigos",
     "apps.contas",
     "apps.importacoes",
+    "apps.notificacoes",
 ]
 
 MIDDLEWARE = [

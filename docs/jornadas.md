@@ -1051,6 +1051,35 @@ Etapas 1 Enviar · 2 Revisar e corrigir · 3 Confirmar. Tipo (extrato da conta /
 - Planilha, antes de ler: depois de escolher o arquivo aparece a prévia — quantos lançamentos saem e os primeiros. Se a planilha não for reconhecida, abre "Ajustar colunas" com um palpite: abas para ler, começo da aba de exemplo (linhas numeradas, colunas em letra, cabeçalho destacado) e, por bloco, linha do cabeçalho, coluna da descrição, o que é cada linha (tudo despesa, tudo renda, pelo sinal, coluna de tipo, colunas de entrada e saída), coluna do valor, de onde vem a data (coluna, mês da aba, mês fixo), colunas opcionais (categoria, forma, parcela), onde parar e se vem marcado. "Ver resultado" mostra o que sai. "Salvar como modelo" guarda o ajuste; no próximo arquivo com o mesmo cabeçalho o modelo é usado sozinho ("Não usar o modelo" volta à leitura automática). Os modelos aparecem ao lado, com "Excluir". Há uma planilha de exemplo para baixar.
 - Planilha: "vai virar" entre despesa à vista, despesa no vale, renda extra, renda no vale e não importar. Categoria da planilha que ainda não existe aparece como "Nova: X" e é criada ao confirmar; dá para trocar por uma existente.
 
+---
+
+## J30 — Dados da conta e foto
+
+**Selo:** pronto (API e telas). Contrato: `docs/api_rest.md` § Autenticação e conta.
+
+### Tela `/conta`
+
+- Nome e e-mail editáveis; foto de perfil (enviar/trocar/remover). `PATCH /auth/usuario/` (multipart), parcial — manda só o que mudou.
+- E-mail duplicado (de outra conta) volta erro de validação no campo.
+- Sem foto: iniciais do nome, como já era no avatar do topo.
+
+---
+
+## J31 — Notificações
+
+**Selo:** pronto (API e telas). Contrato: `docs/api_rest.md` § Notificações.
+
+### Sino no topo (ao lado do avatar)
+
+- Badge com a quantidade não lida (`GET /notificacoes/`); abre um dropdown com as últimas, mais nova primeiro.
+- Clicar numa notificação marca como lida (`POST /notificacoes/{id}/ler/`) e navega para a `rota` dela, quando houver.
+- "Marcar todas como lidas" (`POST /notificacoes/ler-todas/`).
+
+### Gatilhos reais (nada de notificação de mentira)
+
+- Convite de amizade recebido (J26); convite aceito/recusado, para quem convidou.
+- Despesa compartilhada com você (J27); e, para quem lançou, quando o amigo reconhece ou não reconhece.
+
 ## Ajustes de uso (vale, dinheiro de antes, categorias padrão)
 
 - **Vale alimentação/refeição:** renda com "É vale alimentação ou refeição" e despesa com forma "No vale" vão para um saldo separado. Rendas, Despesas e o Início mostram "No vale: gasto X de Y · sobra Z". A reserva de emergência conta as fixas no vale.
