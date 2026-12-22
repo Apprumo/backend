@@ -24,6 +24,8 @@ backend/
 │   ├── objetivos/
 │   ├── reservas/
 │   ├── investimentos/
+│   ├── amigos/
+│   ├── emprestimos/
 │   ├── planejamento/
 │   └── relatorios/
 │
@@ -119,6 +121,18 @@ Responsável por:
 * demonstrativo (totais, rentabilidade, distribuição).
 
 Não calcula saldo de caixa (isso é `financeiro`). Ver `docs/regras_negocio.md` §12.
+
+## emprestimos
+
+Responsável por:
+
+* empréstimos concedidos a alguém e tomados de alguém;
+* plano de parcelas do empréstimo e cascata de excedente;
+* visão consolidada "a receber" / "a pagar".
+
+Contraparte: uma amizade aceita (`apps.amigos`) ou um nome livre, quando a
+pessoa não usa o Apprumo. Não gera despesa/renda em `apps.financeiro` — tem
+saldo e cálculos próprios, separados do saldo do mês.
 
 ---
 

@@ -86,6 +86,7 @@ INSTALLED_APPS = [
     "apps.contas",
     "apps.importacoes",
     "apps.notificacoes",
+    "apps.emprestimos",
 ]
 
 MIDDLEWARE = [

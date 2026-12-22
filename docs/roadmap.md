@@ -42,5 +42,8 @@ Ordem dos **domínios**. Telas, endpoints e campos por objetivo do usuário: `do
 - sessão de 30 min por inatividade — ajuste em J4 (`docs/regras_negocio.md` §2.3)
 - acesso rápido com biometria / senha do celular — J24 (depois de definir o domínio final do frontend)
 
+## Fase 6
+- empréstimos (concedidos e tomados), com plano de parcelas e visão consolidada "a receber"/"a pagar" — API pronta: `apps/emprestimos`
+
 ## Futuro
 - uso sem internet e sincronização — `docs/regras_negocio.md` §15
