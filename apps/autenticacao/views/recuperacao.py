@@ -43,12 +43,16 @@ class RecuperacaoViewSet(viewsets.ViewSet, generics.GenericAPIView):
             return [LimiteConfirmacaoRecuperacao()]
         return [LimitePedidoRecuperacao()]
 
+    MENSAGEM_PEDIDO = (
+        "Se este e-mail tiver uma conta no Apprumo, enviamos um link para "
+        "redefinição de senha."
+    )
+
     @extend_schema(
         request=RecuperacaoSerializer,
         responses={
             200: MensagemSerializer,
             400: MensagemErroSerializer,
-            404: MensagemErroSerializer,
             429: MensagemErroSerializer,
             503: MensagemErroSerializer,
         },
@@ -66,11 +70,10 @@ class RecuperacaoViewSet(viewsets.ViewSet, generics.GenericAPIView):
         email = serializer.validated_data["email"]
         usuario = Usuario.objects.filter(email__iexact=email).first()
         if usuario is None:
+            # Mesma resposta de quando a conta existe: não dá para alguém descobrir,
+            # por aqui, se um e-mail tem conta no Apprumo (evita enumeração de contas).
             logger.info("Recuperação solicitada para e-mail inexistente.")
-            return resposta_erro(
-                "Não encontramos uma conta vinculada a este e-mail.",
-                status.HTTP_404_NOT_FOUND,
-            )
+            return resposta_ok(self.MENSAGEM_PEDIDO)
 
         usuario.last_login = timezone.now()
         usuario.save(update_fields=["last_login"])
@@ -93,9 +96,7 @@ class RecuperacaoViewSet(viewsets.ViewSet, generics.GenericAPIView):
             usuario.pk,
             backend,
         )
-        return resposta_ok(
-            "Enviamos um link para redefinição de senha no e-mail informado."
-        )
+        return resposta_ok(self.MENSAGEM_PEDIDO)
 
     @extend_schema(
         request=ConfirmacaoRecuperacaoSerializer,

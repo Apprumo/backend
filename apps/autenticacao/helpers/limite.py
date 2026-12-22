@@ -32,3 +32,9 @@ class LimiteLoginPorEmail(SimpleRateThrottle):
         # O e-mail não fica legível no cache.
         ident = hashlib.sha256(email.encode("utf-8")).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": ident}
+
+class LimiteCadastroPorIp(AnonRateThrottle):
+    """Cadastros por IP: evita criação automatizada em massa de contas."""
+
+    scope = "cadastro"
+

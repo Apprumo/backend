@@ -20,6 +20,8 @@ from decimal import Decimal, InvalidOperation
 from xml.etree import ElementTree
 
 LIMITE_BYTES = 10 * 1024 * 1024
+# Protege contra "zip bomb": .xlsx pequeno que descomprime para muitos GB.
+LIMITE_DESCOMPRIMIDO_BYTES = 50 * 1024 * 1024
 FORMATOS = {
     "ofx": "ofx",
     "qfx": "ofx",
@@ -211,9 +213,19 @@ def _coluna(referencia):
     return numero - 1
 
 
+def _ler_entrada_zip(arquivo_zip, caminho):
+    """Lê uma entrada do .xlsx (zip) recusando payload que infla demais ao descomprimir."""
+    info = arquivo_zip.getinfo(caminho)
+    if info.file_size > LIMITE_DESCOMPRIMIDO_BYTES:
+        raise ErroLeitura(
+            "Não foi possível ler a planilha. Salve como .xlsx no Excel."
+        )
+    return arquivo_zip.read(caminho)
+
+
 def _textos_compartilhados(arquivo_zip):
     try:
-        raiz = ElementTree.fromstring(arquivo_zip.read("xl/sharedStrings.xml"))
+        raiz = ElementTree.fromstring(_ler_entrada_zip(arquivo_zip, "xl/sharedStrings.xml"))
     except KeyError:
         return []
     return [
@@ -224,8 +236,10 @@ def _textos_compartilhados(arquivo_zip):
 
 def _abas(arquivo_zip):
     """(nome, caminho) das abas, na ordem da planilha."""
-    livro = ElementTree.fromstring(arquivo_zip.read("xl/workbook.xml"))
-    relacoes = ElementTree.fromstring(arquivo_zip.read("xl/_rels/workbook.xml.rels"))
+    livro = ElementTree.fromstring(_ler_entrada_zip(arquivo_zip, "xl/workbook.xml"))
+    relacoes = ElementTree.fromstring(
+        _ler_entrada_zip(arquivo_zip, "xl/_rels/workbook.xml.rels")
+    )
     alvos = {r.get("Id"): r.get("Target") for r in relacoes}
     caminhos = []
     for aba in livro.iter(f"{{{NS['m']}}}sheet"):
@@ -237,7 +251,7 @@ def _abas(arquivo_zip):
 
 
 def _linhas_da_aba(arquivo_zip, caminho, textos):
-    raiz = ElementTree.fromstring(arquivo_zip.read(caminho))
+    raiz = ElementTree.fromstring(_ler_entrada_zip(arquivo_zip, caminho))
     linhas = []
     for linha in raiz.iter(f"{{{NS['m']}}}row"):
         celulas = {}

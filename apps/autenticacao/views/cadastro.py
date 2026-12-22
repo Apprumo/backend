@@ -7,6 +7,7 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
 
 from apps.autenticacao.helpers.autenticacao import AutenticacaoJWT
+from apps.autenticacao.helpers.limite import LimiteCadastroPorIp
 from apps.autenticacao.helpers.tokens import tokens_para
 from apps.autenticacao.serializers.cadastro import CadastroSerializer
 from apps.autenticacao.serializers.cadastro_resposta import CadastroRespostaSerializer
@@ -21,10 +22,16 @@ class CadastroViewSet(viewsets.ViewSet, generics.GenericAPIView):
     serializer_class = CadastroSerializer
     permission_classes = [AllowAny]
     authentication_classes = (AutenticacaoJWT, SessionAuthentication)
+    # Por IP: evita criação automatizada em massa de contas (cadastro não tinha limite).
+    throttle_classes = [LimiteCadastroPorIp]
 
     @extend_schema(
         request=CadastroSerializer,
-        responses={201: CadastroRespostaSerializer, 400: MensagemErroSerializer},
+        responses={
+            201: CadastroRespostaSerializer,
+            400: MensagemErroSerializer,
+            429: MensagemErroSerializer,
+        },
     )
     def create(self, request):
         serializer = self.get_serializer(data=request.data)

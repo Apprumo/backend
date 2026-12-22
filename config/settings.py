@@ -211,6 +211,7 @@ REST_FRAMEWORK = {
         "recuperacao_confirmar": "20/hour",
         "login": "30/hour",
         "login_email": "10/hour",
+        "cadastro": "10/hour",
     },
     # Quantos proxies confiáveis ficam na frente da API. 0 = usa o IP da conexão e
     # ignora X-Forwarded-For (que o cliente pode forjar). Render/Railway: 1.
@@ -222,6 +223,7 @@ if _rodando_teste:
         "recuperacao_confirmar": "1000/min",
         "login": "1000/min",
         "login_email": "1000/min",
+        "cadastro": "1000/min",
     }
 
 if not DEBUG and not _rodando_teste:
