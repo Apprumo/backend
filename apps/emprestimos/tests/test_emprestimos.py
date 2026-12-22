@@ -43,7 +43,11 @@ class TesteEmprestimos(TestCase):
     def test_recusa_amizade_de_outro_usuario(self):
         bia = cliente_autenticado("bia@exemplo.com", nome="Bia")
         caio = cliente_autenticado("caio@exemplo.com", nome="Caio")
-        id_bia, _ = tornar_amigos(bia, caio)
+        # `tornar_amigos(ana, bia, email_bia=...)`: aqui quem convida é a Bia e
+        # quem aceita é o Caio, então o e-mail do convite tem que ser o dele -
+        # sem isso, o convite ia (por padrão) para "bia@exemplo.com", ou seja,
+        # para ela mesma, e o Caio nunca tinha convite nenhum para aceitar.
+        id_bia, _ = tornar_amigos(bia, caio, email_bia="caio@exemplo.com")
         resposta = criar_emprestimo(self.cliente, nome_contato="", amizade=id_bia)
         self.assertEqual(resposta.status_code, 400)
 

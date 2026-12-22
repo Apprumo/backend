@@ -139,14 +139,29 @@ def ultima_paga(despesa):
     )
 
 
-def parcelas_futuras_em_aberto(usuario, depois_de):
+def parcelas_nao_pagas(usuario):
+    """Parcelas não pagas do usuário, com a despesa e o cartão já juntos.
+
+    Não depende do mês: quem vai chamar `parcelas_futuras_em_aberto` para vários
+    meses do mesmo usuário (painel, "seis meses") busca essa lista uma vez só e
+    repassa, em vez de repetir a mesma consulta a cada mês.
+    """
+    return list(
+        Parcela.objects.filter(
+            despesa__usuario=usuario,
+            despesa__excluido=False,
+            paga=False,
+        ).select_related("despesa", "despesa__cartao")
+    )
+
+
+def parcelas_futuras_em_aberto(usuario, depois_de, parcelas_pre_carregadas=None):
     """Soma das parcelas não pagas de faturas posteriores ao mês `depois_de`."""
-    parcelas = Parcela.objects.filter(
-        despesa__usuario=usuario,
-        despesa__excluido=False,
-        paga=False,
-    ).select_related("despesa", "despesa__cartao")
-    lista = list(parcelas)
+    lista = (
+        parcelas_nao_pagas(usuario)
+        if parcelas_pre_carregadas is None
+        else parcelas_pre_carregadas
+    )
     pagas_na_fatura = faturas_pagas({p.despesa.cartao_id for p in lista})
     total = ZERO
     for parcela in lista:

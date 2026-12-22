@@ -15,6 +15,7 @@ from apps.financeiro.helpers.mes import formatar_mes, somar_meses
 from apps.financeiro.services.resumo_mes import calcular_resumo
 from apps.investimentos.services.carteira import demonstrativo
 from apps.objetivos.services.consultas import objetivos_detalhados
+from apps.parcelamentos.services.parcelas import parcelas_nao_pagas
 
 ZERO = Decimal("0.00")
 MESES_DO_GRAFICO = 6
@@ -35,11 +36,11 @@ def _faturas(usuario, mes, hoje):
     return linhas
 
 
-def _seis_meses(usuario, mes, hoje):
+def _seis_meses(usuario, mes, hoje, parcelas_pre_carregadas):
     linhas = []
     for atras in range(MESES_DO_GRAFICO - 1, -1, -1):
         referencia = somar_meses(mes, -atras)
-        resumo = calcular_resumo(usuario, referencia, hoje)
+        resumo = calcular_resumo(usuario, referencia, hoje, parcelas_pre_carregadas)
         linhas.append(
             {
                 "mes": formatar_mes(referencia),
@@ -68,7 +69,11 @@ def _objetivos(usuario, hoje):
 
 def montar_painel(usuario, mes, hoje=None):
     hoje = hoje or timezone.localdate()
-    resumo = calcular_resumo(usuario, mes, hoje)
+    # Buscadas uma vez só e repassadas: `calcular_resumo` é chamado 7 vezes aqui
+    # (o mês atual + os 6 do gráfico) e todas precisam do mesmo universo de
+    # parcelas não pagas do usuário — sem isso seriam 7 consultas idênticas.
+    parcelas_pre_carregadas = parcelas_nao_pagas(usuario)
+    resumo = calcular_resumo(usuario, mes, hoje, parcelas_pre_carregadas)
     faturas = _faturas(usuario, mes, hoje)
     carteira = demonstrativo(usuario)
     amigos = montar_amigos(usuario, hoje)
@@ -89,7 +94,7 @@ def montar_painel(usuario, mes, hoje=None):
         },
         "categorias": resumo["gastos_por_categoria"],
         "proximas": resumo["proximas_a_pagar"],
-        "seis_meses": _seis_meses(usuario, mes, hoje),
+        "seis_meses": _seis_meses(usuario, mes, hoje, parcelas_pre_carregadas),
         "objetivos": _objetivos(usuario, hoje),
         "carteira": {
             "totais": carteira["totais"],

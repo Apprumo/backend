@@ -40,6 +40,11 @@ class TesteRefresh(TestCase):
         self.assertEqual(acesso["exp"] - acesso["iat"], 5 * 60)
 
     def test_refresh_renova_a_janela_de_30_minutos(self):
+        # `iat` do refresh antigo precisa ser lido ANTES de usá-lo: o endpoint
+        # de refresh o coloca na blacklist (rotação), e reconstruir
+        # `RefreshToken(self.refresh)` depois disso levanta `TokenError`
+        # (`verify()` checa a blacklist), em vez de só ler o payload.
+        iat_antigo = RefreshToken(self.refresh)["iat"]
         resposta = self.cliente.post(
             "/api/v1/auth/refresh/",
             {"refresh": self.refresh},
@@ -48,4 +53,4 @@ class TesteRefresh(TestCase):
         self.assertEqual(resposta.status_code, 200)
         novo = RefreshToken(resposta.data["refresh"])
         self.assertEqual(novo["exp"] - novo["iat"], 30 * 60)
-        self.assertGreaterEqual(novo["iat"], RefreshToken(self.refresh)["iat"])
+        self.assertGreaterEqual(novo["iat"], iat_antigo)

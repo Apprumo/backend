@@ -53,6 +53,11 @@ class TesteNotificacoesDeCompartilhamento(TestCase):
         self.ana = cliente_autenticado("ana@exemplo.com", nome="Ana")
         self.bia = cliente_autenticado("bia@exemplo.com", nome="Bia")
         self.amiga, _ = tornar_amigos(self.ana, self.bia)
+        # `tornar_amigos` já deixa uma notificação sem ler para cada lado (o
+        # convite para a Bia, o aceite para a Ana) — limpa antes de cada teste
+        # aqui, para "não lidas" contar só o que o próprio teste gerou.
+        self.ana.post(f"{URL}ler-todas/")
+        self.bia.post(f"{URL}ler-todas/")
         self.mes = formatar_mes(mes_atual())
         self.categoria = criar_categoria(self.ana, "Casa")
         self.categoria_bia = criar_categoria(self.bia, "Casa")

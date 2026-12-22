@@ -68,7 +68,7 @@ def _no_vale(ocorrencia):
     return ocorrencia.despesa.forma_pagamento == FormaPagamento.VALE
 
 
-def calcular_resumo(usuario, mes, hoje=None):
+def calcular_resumo(usuario, mes, hoje=None, parcelas_pre_carregadas=None):
     hoje = hoje or timezone.localdate()
     todas = despesas_do_mes(usuario, mes, hoje)
     todas_rendas = rendas_do_mes(usuario, mes)
@@ -99,7 +99,9 @@ def calcular_resumo(usuario, mes, hoje=None):
     saldo_atual = total_rendas - despesas_pagas - guardado_no_mes - investido_no_mes
     saldo_previsto = total_rendas - total_despesas - guardado_no_mes - investido_no_mes
 
-    comprometido = despesas_a_pagar + parcelas_futuras_em_aberto(usuario, mes)
+    comprometido = despesas_a_pagar + parcelas_futuras_em_aberto(
+        usuario, mes, parcelas_pre_carregadas
+    )
 
     return {
         "mes": formatar_mes(mes),

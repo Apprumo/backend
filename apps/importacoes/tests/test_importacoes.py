@@ -166,7 +166,7 @@ class TesteImportacao(TestCase):
         criar_renda(self.cliente, valor="2000.00", tipo="extra", mes_referencia="2099-05")
         objetivo_id = self.cliente.post(
             f"{API}/objetivos/",
-            {"nome": "Viagem", "valor_alvo": "5000.00", "data_alvo": "2099-12-01"},
+            {"nome": "Viagem", "valor_alvo": "5000.00", "data_alvo": "2099-12"},
             format="json",
         ).data["id"]
         ofx = (
@@ -253,6 +253,18 @@ class TestePlanilha(TestCase):
 
     def test_confirma_criando_a_categoria_nova(self):
         id_ = self.resposta.data["id"]
+        # A aba "Fev 2099" não tem coluna de categoria ("Dia", "Item", "Valor",
+        # "Forma"): a linha "Feira" chega sem categoria nenhuma, e confirmar
+        # sem escolher uma é recusado (§13.4, PRECISA_CATEGORIA) — corrige
+        # antes de confirmar, como em `test_corrigir_troca_o_que_a_linha_vira`.
+        feira = next(
+            item for item in self.resposta.data["linhas"] if item["descricao"] == "Feira"
+        )
+        self.cliente.patch(
+            f"{URL}{id_}/linhas/{feira['indice']}/",
+            {"categoria": str(self.casa)},
+            format="json",
+        )
         confirmada = self.cliente.post(f"{URL}{id_}/confirmar/")
         self.assertEqual(confirmada.status_code, 200)
         self.assertEqual(confirmada.data["quantidade"], 4)

@@ -20,9 +20,15 @@ class TesteEncerramentoSessoes(TestCase):
         self.usuario = Usuario.objects.get(email="ana@exemplo.com")
 
     def redefinir_senha(self):
+        # Busca o usuário atualizado: o token de recuperação usa o `last_login`
+        # na assinatura, e algum teste loga num outro dispositivo antes de
+        # chamar isto, o que muda o `last_login` no banco (`self.usuario`, em
+        # memória desde o `setUp`, ficaria desatualizado e geraria um token
+        # que o backend recusaria como inválido).
+        usuario_atual = Usuario.objects.get(pk=self.usuario.pk)
         resposta = APIClient().post(
             "/api/v1/auth/recuperacao/confirmar/",
-            {"token": montar_token(self.usuario), "nova_senha": "outra-senha-9"},
+            {"token": montar_token(usuario_atual), "nova_senha": "outra-senha-9"},
             format="json",
         )
         self.assertEqual(resposta.status_code, 200)

@@ -40,7 +40,11 @@ class EmprestimoViewSet(viewsets.ViewSet, generics.GenericAPIView):
 
     @extend_schema(responses={200: serializers.DictField()})
     def list(self, request):
-        emprestimos = Emprestimo.objects.filter(usuario=request.user)
+        emprestimos = (
+            Emprestimo.objects.filter(usuario=request.user)
+            .select_related("amizade", "amizade__solicitante", "amizade__convidado")
+            .prefetch_related("parcelas", "devolucoes")
+        )
         dados = [detalhar(e) for e in emprestimos]
         logger.info("Empréstimos listados. usuario=%s", request.user.pk)
         return resposta_ok("Empréstimos obtidos com sucesso.", {"emprestimos": dados})

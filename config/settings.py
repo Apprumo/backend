@@ -172,7 +172,14 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / os.environ.get("STATIC_ROOT", "staticfiles")
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / os.environ.get("MEDIA_ROOT", "uploads")
+if _rodando_teste:
+    # Pasta temporária fora do repositório: testes de upload (ex.: foto do
+    # usuário) não devem gravar nem apagar arquivo nenhum dentro do projeto.
+    import tempfile
+
+    MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="apprumo_media_teste_"))
+else:
+    MEDIA_ROOT = BASE_DIR / os.environ.get("MEDIA_ROOT", "uploads")
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",

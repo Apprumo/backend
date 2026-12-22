@@ -4,10 +4,15 @@ from rest_framework.test import APIClient
 
 from apps.autenticacao.models import Usuario
 
+# PNG 1x1 de verdade, gerado com Pillow (`Image.new(...).save(..., format="PNG")`).
+# O CRC do IDAT tem que bater: `ImageField` do Django chama `Image.verify()`,
+# que confere o checksum de cada chunk — um PNG digitado à mão com o CRC
+# errado passa no `Image.open().load()` simples, mas falha aqui com
+# "arquivo não é uma imagem válida ou está corrompido".
 PIXEL_PNG = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
     b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00"
-    b"\x00\x03\x01\x01\x00\x18\xdd\x8d\xb0\x00\x00\x00\x00IEND\xaeB`\x82"
+    b"\x00\x03\x01\x01\x00\xc9\xfe\x92\xef\x00\x00\x00\x00IEND\xaeB`\x82"
 )
 
 
